@@ -19,7 +19,11 @@ function getTransport() {
       host: process.env.SMTP_HOST,
       port,
       secure: port === 465,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      auth: {
+        user: process.env.SMTP_USER,
+        // O Google mostra a senha de app em blocos com espaço ("abcd efgh ..."); os espaços não fazem parte dela.
+        pass: /gmail\.com$/i.test(process.env.SMTP_HOST ?? "") ? process.env.SMTP_PASS!.replace(/\s+/g, "") : process.env.SMTP_PASS,
+      },
     });
   }
   return transport;
