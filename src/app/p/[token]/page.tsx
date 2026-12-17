@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getPublicBudget } from "@/server/budgets";
+import { getPublicBudget, recordProposalView } from "@/server/budgets";
+import { getSession } from "@/server/auth";
 import { parseBusiness, parseContent, parseTheme, themeCssVars } from "@/lib/site-schema";
 import { ProposalView } from "@/components/proposal-view";
 import { SignForm } from "@/components/sign-form";
@@ -24,6 +25,8 @@ export default async function PublicProposal({ params }: { params: Promise<{ tok
     );
   }
   const { budget, company, settings: raw } = data;
+  const session = await getSession();
+  await recordProposalView(token, session?.company?.companyId ?? null).catch(() => {});
   const settings = {
     theme: parseTheme(raw?.theme),
     content: parseContent(raw?.content),

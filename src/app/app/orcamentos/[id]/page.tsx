@@ -4,6 +4,7 @@ import { requireCompany } from "@/server/auth";
 import { canApprove, getBudget } from "@/server/budgets";
 import { getSettings } from "@/server/settings";
 import { listMembers } from "@/server/clients-projects";
+import { emailConfigured } from "@/server/email";
 import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { SendPanel } from "@/components/send-panel";
@@ -28,6 +29,8 @@ const EVENT_LABEL: Record<string, string> = {
   declined: "Recusado pelo cliente",
   cancelled: "Cancelado",
   assigned: "Responsável alterado",
+  emailed: "Proposta enviada por e-mail",
+  viewed: "Cliente abriu a proposta",
 };
 
 export default async function BudgetPage({ params }: { params: Promise<{ id: string }> }) {
@@ -40,7 +43,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
   const isManager = canApprove(ctx);
   const editable = EDITABLE.includes(b.status) && !(ctx.role === "COLLABORATOR" && b.status === "PENDING_APPROVAL");
   const ready = !!b.serviceId && b.quantity > 0 && !b.unknownQuantity;
-  const sendProps = { id: b.id, phone: b.client?.phone ?? "", clientName: b.client?.name ?? "", companyName: ctx.companyName };
+  const sendProps = { id: b.id, phone: b.client?.phone ?? "", email: b.client?.email ?? "", clientName: b.client?.name ?? "", companyName: ctx.companyName, emailOn: emailConfigured() };
 
   return (
     <>
@@ -149,6 +152,11 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
                 <>
                   <div className="text-sm text-slate-600">
                     Enviado em {formatDate(b.sentAt)} · válido até {formatDate(b.expiresAt)}
+                  </div>
+                  <div className={`rounded-lg px-3 py-2 text-sm ${b.viewedAt ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-600"}`}>
+                    {b.viewedAt
+                      ? `👁 O cliente abriu a proposta ${b.viewCount > 1 ? `${b.viewCount} vezes` : "1 vez"} — última em ${formatDate(b.lastViewedAt, true)}.`
+                      : "O cliente ainda não abriu o link."}
                   </div>
                   <SendPanel
                     action={sendBudgetAction}

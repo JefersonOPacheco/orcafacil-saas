@@ -29,6 +29,13 @@
       "when": 1797539216746,
       "tag": "0003_sku_cancelamento_acesso",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797549721896,
+      "tag": "0004_senha_visualizacao",
+      "breakpoints": true
     }
   ]
 }

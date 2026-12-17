@@ -92,6 +92,7 @@ export async function listBudgets(ctx: CompanyCtx, f: BudgetFilters = {}) {
       unknownQuantity: b.unknownQuantity,
       createdAt: b.createdAt,
       source: b.source,
+      viewedAt: b.viewedAt,
       clientName: schema.clients.name,
       clientPhone: schema.clients.phone,
       ownerName: schema.users.name,
@@ -695,6 +696,7 @@ export async function signBudget(token: string, raw: unknown, meta: { ip: string
       .where(eq(b.id, row.id));
     await event(tx, { companyId: row.companyId }, row.id, "accepted", "", input.name);
     await createProjectFromBudget(tx, { ...row, status: "ACCEPTED" });
+    return { id: row.id, companyId: row.companyId };
   });
 }
 
@@ -706,6 +708,7 @@ export async function declineBudget(token: string, reason: string) {
     await tx.update(b).set({ status: "DECLINED", declineReason: clean, updatedAt: new Date() }).where(eq(b.id, row.id));
     const [client] = await tx.select({ name: schema.clients.name }).from(schema.clients).where(eq(schema.clients.id, row.clientId));
     await event(tx, { companyId: row.companyId }, row.id, "declined", clean, client?.name ?? "Cliente");
+    return { id: row.id, companyId: row.companyId };
   });
 }
 
@@ -829,4 +832,53 @@ export async function createPublicRequest(companyId: string, raw: unknown) {
 
 export async function auditBudget(ctx: CompanyCtx, action: string, id: string) {
   await audit(ctx, action, "budget", id);
+}
+
+/** Registra algo no histórico do orçamento (ex.: e-mail enviado ao cliente). */
+export async function addBudgetEvent(ctx: CompanyCtx, budgetId: string, type: string, note = "") {
+  await db.insert(schema.budgetEvents).values({ companyId: ctx.companyId, budgetId, type, userId: ctx.userId, actorName: ctx.user.name, note });
+}
+
+/**
+ * Registra que o cliente abriu o link. Visitas seguidas (menos de 30 min) contam uma vez.
+ * Quem é da própria empresa (logado) não conta, para "Ver como o cliente" não confundir.
+ */
+export async function recordProposalView(token: string, viewerCompanyId: string | null) {
+  const row = await findByToken(db, token);
+  if (!row || row.companyId === viewerCompanyId) return;
+  if (!["SENT", "ACCEPTED", "DECLINED"].includes(row.status)) return;
+  const fresh = !row.lastViewedAt || Date.now() - row.lastViewedAt.getTime() > 30 * 60_000;
+  await db
+    .update(b)
+    .set({
+      viewedAt: row.viewedAt ?? new Date(),
+      lastViewedAt: new Date(),
+      viewCount: fresh ? sql`${b.viewCount} + 1` : b.viewCount,
+    })
+    .where(eq(b.id, row.id));
+  if (!row.viewedAt) {
+    await db.insert(schema.budgetEvents).values({ companyId: row.companyId, budgetId: row.id, type: "viewed", actorName: "Cliente" });
+  }
+}
+
+/** Propostas enviadas que vencem nos próximos dias (para cobrar o cliente). */
+export async function listExpiringSoon(ctx: CompanyCtx, days = 3) {
+  const scope = await budgetScope(ctx);
+  return db
+    .select({
+      id: b.id,
+      number: b.number,
+      totalCents: b.totalCents,
+      expiresAt: b.expiresAt,
+      viewedAt: b.viewedAt,
+      viewCount: b.viewCount,
+      sentAt: b.sentAt,
+      clientName: schema.clients.name,
+      clientPhone: schema.clients.phone,
+    })
+    .from(b)
+    .innerJoin(schema.clients, eq(schema.clients.id, b.clientId))
+    .where(and(scope, eq(b.status, "SENT"), sql`${b.expiresAt} >= now()`, sql`${b.expiresAt} < now() + make_interval(days => ${days})`))
+    .orderBy(b.expiresAt)
+    .limit(10);
 }

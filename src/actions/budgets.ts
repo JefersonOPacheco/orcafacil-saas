@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { ActionError, companyAction, getClientIp, rateLimit } from "@/server/auth";
@@ -8,6 +9,8 @@ import { run, type ActionResult } from "@/server/action";
 import * as B from "@/server/budgets";
 import { audit } from "@/server/audit";
 import { getPublicSite } from "@/server/public-site";
+import * as N from "@/server/notify";
+import { getBudget } from "@/server/budgets";
 
 async function baseUrl() {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, "");
@@ -31,7 +34,9 @@ export async function saveBudgetAction(payload: unknown): Promise<ActionResult<{
 export async function submitBudgetAction(_: unknown, fd: FormData): Promise<ActionResult> {
   return run(async () => {
     const ctx = await companyAction();
-    await B.submitForApproval(ctx, idOf(fd));
+    const id = idOf(fd);
+    await B.submitForApproval(ctx, id);
+    after(() => N.notifySubmitted(ctx.companyId, id, ctx.userId, ctx.user.name));
     revalidatePath("/app", "layout");
   });
 }
@@ -39,7 +44,9 @@ export async function submitBudgetAction(_: unknown, fd: FormData): Promise<Acti
 export async function approveBudgetAction(_: unknown, fd: FormData): Promise<ActionResult> {
   return run(async () => {
     const ctx = await companyAction(["OWNER", "MANAGER"]);
-    await B.approveBudget(ctx, idOf(fd));
+    const id = idOf(fd);
+    await B.approveBudget(ctx, id);
+    after(() => N.notifyReviewed(ctx.companyId, id, true, ctx.userId, ctx.user.name));
     revalidatePath("/app", "layout");
   });
 }
@@ -47,7 +54,10 @@ export async function approveBudgetAction(_: unknown, fd: FormData): Promise<Act
 export async function rejectBudgetAction(_: unknown, fd: FormData): Promise<ActionResult> {
   return run(async () => {
     const ctx = await companyAction(["OWNER", "MANAGER"]);
-    await B.rejectBudget(ctx, idOf(fd), String(fd.get("note") ?? ""));
+    const id = idOf(fd);
+    const note = String(fd.get("note") ?? "");
+    await B.rejectBudget(ctx, id, note);
+    after(() => N.notifyReviewed(ctx.companyId, id, false, ctx.userId, ctx.user.name, note.trim()));
     revalidatePath("/app", "layout");
   });
 }
@@ -102,7 +112,12 @@ export async function signProposalAction(token: string, payload: unknown): Promi
     const ip = await getClientIp();
     if (!(await rateLimit(`sign:${ip}`, 20, 3600))) throw new ActionError("Muitas tentativas. Tente mais tarde.");
     const h = await headers();
-    await B.signBudget(token, payload, { ip, userAgent: h.get("user-agent") ?? "" });
+    const r = await B.signBudget(token, payload, { ip, userAgent: h.get("user-agent") ?? "" });
+    const link = `${await baseUrl()}/p/${token}`;
+    after(async () => {
+      await N.notifyClientDecision(r.companyId, r.id, true);
+      await N.sendSignedCopyToClient(r.companyId, r.id, link);
+    });
     revalidatePath(`/p/${token}`);
   });
 }
@@ -111,7 +126,8 @@ export async function declineProposalAction(token: string, reason: string): Prom
   return run(async () => {
     const ip = await getClientIp();
     if (!(await rateLimit(`sign:${ip}`, 20, 3600))) throw new ActionError("Muitas tentativas. Tente mais tarde.");
-    await B.declineBudget(token, reason);
+    const r = await B.declineBudget(token, reason);
+    after(() => N.notifyClientDecision(r.companyId, r.id, false));
     revalidatePath(`/p/${token}`);
   });
 }
@@ -127,7 +143,7 @@ export async function quoteRequestAction(slug: string, _: unknown, fd: FormData)
       throw new ActionError("Você já enviou vários pedidos. Tente novamente mais tarde ou chame no WhatsApp.");
     }
     const qty = String(fd.get("quantity") ?? "").replace(",", ".");
-    await B.createPublicRequest(site.company.id, {
+    const created = await B.createPublicRequest(site.company.id, {
       name: fd.get("name"),
       phone: fd.get("phone"),
       email: fd.get("email") ?? "",
@@ -138,5 +154,21 @@ export async function quoteRequestAction(slug: string, _: unknown, fd: FormData)
       message: fd.get("message") ?? "",
     });
     await audit({ companyId: site.company.id }, "public.quote_request");
+    after(async () => {
+      await N.notifyNewSiteRequest(site.company.id, created.id);
+      await N.confirmRequestToClient(site.company.id, created.id);
+    });
+  });
+}
+
+/** Envia ao cliente, por e-mail, o link de assinatura que acabou de ser gerado. */
+export async function emailProposalAction(id: string, link: string): Promise<ActionResult<{ email: string }>> {
+  return run(async () => {
+    const ctx = await companyAction(["OWNER", "MANAGER"]);
+    const b = await getBudget(ctx, id);
+    if (!b) throw new ActionError("Orçamento não encontrado.");
+    const r = await N.emailProposalToClient(ctx.companyId, id, link);
+    await B.addBudgetEvent(ctx, id, "emailed", `Para ${r.email}`);
+    return r;
   });
 }

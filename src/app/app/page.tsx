@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { requireCompany } from "@/server/auth";
-import { getMonthlySeries, getStats, listBudgets } from "@/server/budgets";
+import { getMonthlySeries, getStats, listBudgets, listExpiringSoon } from "@/server/budgets";
+import { getOnboarding } from "@/server/onboarding";
 import { Alert, Card, Empty, PageHeader, Stat } from "@/components/ui";
 import { BudgetTable } from "@/components/budget-table";
 import { MonthlyChart } from "@/components/bar-chart";
@@ -25,6 +26,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ctx.role === "COLLABORATOR" ? listBudgets(ctx, { status: "REJECTED" }) : listBudgets(ctx, { status: "PENDING_APPROVAL" }),
   ]);
   const requests = ctx.role === "COLLABORATOR" ? null : await listBudgets(ctx, { status: "REQUEST" });
+  const [expiring, steps] = await Promise.all([listExpiringSoon(ctx, 3), ctx.role === "OWNER" ? getOnboarding(ctx.companyId) : Promise.resolve([])]);
+  const doneSteps = steps.filter((s) => s.done).length;
 
   return (
     <>
@@ -50,6 +53,38 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         <div className="mb-4">
           <Alert tone="warning">Você não tem permissão para acessar aquela página.</Alert>
         </div>
+      )}
+
+      {steps.length > 0 && doneSteps < steps.length && (
+        <section className="card mb-6 overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-brand/10 to-transparent px-5 py-4">
+            <div>
+              <h2 className="font-semibold text-slate-900">Primeiros passos</h2>
+              <p className="text-sm text-slate-600">Deixe tudo pronto para impressionar seus clientes.</p>
+            </div>
+            <div className="w-40">
+              <div className="mb-1 text-right text-xs font-medium text-slate-600">
+                {doneSteps} de {steps.length}
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round((doneSteps / steps.length) * 100)}%` }} />
+              </div>
+            </div>
+          </div>
+          <ul className="grid divide-y divide-slate-100 sm:grid-cols-2 sm:divide-y-0">
+            {steps.map((s) => (
+              <li key={s.key}>
+                <Link href={s.href} className={`flex items-start gap-3 px-5 py-3 hover:bg-slate-50 ${s.done ? "opacity-60" : ""}`}>
+                  <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-[11px] font-bold ${s.done ? "bg-emerald-500 text-white" : "border-2 border-slate-300"}`}>{s.done ? "✓" : ""}</span>
+                  <span>
+                    <span className={`block text-sm font-medium ${s.done ? "line-through" : "text-slate-900"}`}>{s.label}</span>
+                    {!s.done && <span className="text-xs text-slate-500">{s.help}</span>}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -101,6 +136,43 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {!attention.rows.length && !requests?.rows.length && <Empty title="Tudo em dia" text="Nada esperando por você agora." />}
         </Card>
       </div>
+
+      {expiring.length > 0 && (
+        <Card title="Propostas vencendo nos próximos 3 dias" className="mt-6" padded={false}>
+          <ul className="divide-y divide-slate-100">
+            {expiring.map((e) => {
+              const digits = e.clientPhone.replace(/\D/g, "");
+              const wa =
+                digits.length >= 10
+                  ? `https://wa.me/${digits.length <= 11 ? "55" + digits : digits}?text=${encodeURIComponent(
+                      `Olá, ${e.clientName.split(" ")[0]}! Tudo bem? Passando para saber se ficou alguma dúvida sobre a proposta nº ${e.number} da ${ctx.companyName}. Ela vale até ${e.expiresAt?.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" })}.`,
+                    )}`
+                  : null;
+              return (
+                <li key={e.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+                  <Link href={`/app/orcamentos/${e.id}`} className="min-w-0">
+                    <span className="block text-sm font-medium">
+                      #{e.number} · {e.clientName}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      Vence {e.expiresAt?.toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "short", day: "2-digit", month: "2-digit" })} ·{" "}
+                      {e.viewedAt ? `cliente abriu ${e.viewCount}x` : "cliente ainda não abriu"}
+                    </span>
+                  </Link>
+                  <span className="flex items-center gap-2">
+                    <span className="text-sm font-medium tabular-nums">{formatMoney(e.totalCents)}</span>
+                    {wa && (
+                      <a href={wa} target="_blank" rel="noopener noreferrer" className="btn btn-sm bg-[#25D366] text-white hover:bg-[#1ebe57]">
+                        Cobrar no WhatsApp
+                      </a>
+                    )}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      )}
 
       <Card
         title="Orçamentos recentes"

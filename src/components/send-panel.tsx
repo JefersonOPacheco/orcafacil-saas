@@ -1,13 +1,60 @@
 "use client";
 
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { emailProposalAction } from "@/actions/budgets";
 import { ActionForm, CopyField, SubmitButton } from "./forms";
 import type { ActionResult } from "@/server/action";
 
 type Act = (p: ActionResult<Record<string, unknown>> | null, fd: FormData) => Promise<ActionResult<Record<string, unknown>>>;
 
 /** Gera o link de assinatura e mostra opções para mandar ao cliente. */
-export function SendPanel({ action, id, phone, clientName, companyName, label, className = "btn-primary", confirmText }: { action: Act; id: string; phone: string; clientName: string; companyName: string; label: string; className?: string; confirmText?: string }) {
+function EmailButton({ id, link, email }: { id: string; link: string; email: string }) {
+  const [pending, start] = useTransition();
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn-secondary btn-sm"
+        disabled={pending || msg?.ok}
+        onClick={() =>
+          start(async () => {
+            const r = await emailProposalAction(id, link);
+            setMsg(r.ok ? { ok: true, text: `E-mail enviado para ${email}.` } : { ok: false, text: r.error });
+          })
+        }
+      >
+        {pending ? "Enviando..." : msg?.ok ? "E-mail enviado ✓" : "Enviar por e-mail"}
+      </button>
+      {msg && <p className={`w-full text-xs ${msg.ok ? "text-emerald-800" : "text-red-700"}`}>{msg.text}</p>}
+    </>
+  );
+}
+
+export function SendPanel({
+  action,
+  id,
+  phone,
+  email = "",
+  emailOn = false,
+  clientName,
+  companyName,
+  label,
+  className = "btn-primary",
+  confirmText,
+}: {
+  action: Act;
+  id: string;
+  phone: string;
+  email?: string;
+  emailOn?: boolean;
+  clientName: string;
+  companyName: string;
+  label: string;
+  className?: string;
+  confirmText?: string;
+}) {
   const router = useRouter();
   return (
     <ActionForm
@@ -35,6 +82,7 @@ export function SendPanel({ action, id, phone, clientName, companyName, label, c
                   Enviar pelo WhatsApp
                 </a>
               )}
+              {emailOn && email && <EmailButton id={id} link={link} email={email} />}
               <a href={link} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
                 Ver como o cliente
               </a>

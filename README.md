@@ -8,7 +8,9 @@ Plataforma para várias empresas (multiempresa). Cada empresa cliente tem:
 - **Proposta com assinatura online**: o cliente recebe um link, vê a proposta com a marca da empresa e assina com o dedo (registro de data, hora, IP e código de verificação do conteúdo). Pode também recusar e dizer o motivo.
 - **Obras**: proposta aceita vira obra com as etapas padrão do serviço e barra de progresso.
 - **Painel** com números consistentes em todas as telas, gráfico dos últimos 6 meses e lista do que precisa de atenção.
-- **Clientes**, **equipe** (Administrador, Gestor, Colaborador), **catálogo** (serviços, materiais, kits, importação/exportação em planilha).
+- **Clientes**, **equipe** (Administrador, Gestor, Colaborador, com matrícula, departamento e admissão), **catálogo** (serviços, materiais com código/SKU, kits, importação em Excel/CSV).
+- **Avisos por e-mail**: pedido novo pelo site, orçamento para aprovar, aprovado/devolvido, cliente assinou ou recusou; proposta enviada ao cliente por e-mail; confirmação do pedido e cópia assinada para o cliente.
+- **Esqueci minha senha** por e-mail, **desempenho** por gestor e por colaborador, **exportação** em Excel e CSV, aviso de **quando o cliente abriu a proposta** e lista de **propostas vencendo**.
 
 E você, dono da plataforma, tem o painel **/plataforma** para cadastrar empresas, suspender, redefinir a senha do administrador, ver a atividade e entrar no painel de uma empresa para dar suporte.
 

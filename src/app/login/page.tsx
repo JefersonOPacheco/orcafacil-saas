@@ -8,10 +8,10 @@ import { LoginForm } from "./login-form";
 
 export const metadata: Metadata = { title: "Entrar", robots: { index: false } };
 
-export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; empresa?: string }> }) {
+export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; empresa?: string; senha?: string }> }) {
   const s = await getSession();
   if (s && !s.user.mustChangePassword) redirect(s.company ? "/app" : s.user.isPlatformAdmin ? "/plataforma" : "/login");
-  const { erro, empresa } = await searchParams;
+  const { erro, empresa, senha } = await searchParams;
   // Vindo do site de uma empresa: mostra a marca dela na tela de login.
   const site = empresa ? await getPublicSite(empresa) : null;
   const logo = site?.settings.logoAssetId ? `/api/assets/${site.settings.logoAssetId}` : null;
@@ -43,10 +43,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <div className="card p-7">
           <h1 className="text-lg font-semibold">{site ? "Área da equipe" : "Entrar"}</h1>
           <p className="mt-1 text-sm text-slate-500">{site ? `Acesso para a equipe da ${site.company.name}.` : "Acesse o painel da sua empresa."}</p>
+          {senha === "redefinida" && <p className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">Senha alterada! Entre com a nova senha.</p>}
           {erro === "sem-empresa" && <p className="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Sua conta não tem acesso a uma empresa ativa.</p>}
           <LoginForm />
         </div>
-        <p className="mt-6 text-center text-xs text-slate-500">Esqueceu a senha? Peça ao administrador da sua empresa para gerar uma nova.</p>
         {site && (
           <p className="mt-3 text-center text-xs">
             <Link href={`/${site.company.slug}`} className="text-slate-500 hover:text-slate-800">

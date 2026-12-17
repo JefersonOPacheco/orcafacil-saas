@@ -17,6 +17,11 @@ import {
 } from "@/server/budgets";
 import { importMaterialRows, importMaterialsCsv, listKits, listMaterials, listServices, saveMaterial } from "@/server/catalog";
 import { getPerformance } from "@/server/performance";
+import { checkResetToken, completePasswordReset, requestPasswordReset } from "@/server/password-reset";
+import { getOnboarding } from "@/server/onboarding";
+import { createHash } from "node:crypto";
+import { listExpiringSoon, recordProposalView } from "@/server/budgets";
+import { verifyPassword } from "@/server/auth";
 import { buildExport } from "@/server/exports";
 import { toCsv, toXlsx, readXlsx } from "@/server/spreadsheet";
 import { expandKit } from "@/lib/calc";
@@ -357,6 +362,61 @@ describe("exportações e desempenho", () => {
     const team = owner.teams.find((t) => t.userId === A.manager.userId)!;
     expect(team.won).toBeGreaterThanOrEqual(colab.won);
     expect(team.teamSize).toBe(1);
+  });
+});
+
+describe("esqueci minha senha", () => {
+  it("cria pedido só para e-mail existente e o link vale uma vez", async () => {
+    await requestPasswordReset("ninguem@nao-existe.com");
+    await requestPasswordReset("GESTOR@a.com");
+    const rows = await db.select().from(schema.passwordResets);
+    expect(rows.length).toBe(1);
+    // simula o link recebido por e-mail
+    const token = "t".repeat(43);
+    await db.insert(schema.passwordResets).values({ tokenHash: createHash("sha256").update(token).digest("hex"), userId: A.manager.userId, expiresAt: new Date(Date.now() + 3600_000) });
+    expect(await checkResetToken(token)).toMatchObject({ email: "gestor@a.com" });
+    await expect(completePasswordReset(token, { password: "curta", confirm: "curta" })).rejects.toThrow();
+    await completePasswordReset(token, { password: "NovaSenha123", confirm: "NovaSenha123" });
+    const [u] = await db.select().from(schema.users).where(eq(schema.users.id, A.manager.userId));
+    expect(await verifyPassword("NovaSenha123", u.passwordHash)).toBe(true);
+    expect(await checkResetToken(token)).toBeNull();
+    await expect(completePasswordReset(token, { password: "OutraSenha123", confirm: "OutraSenha123" })).rejects.toThrow(/expirou/);
+  });
+
+  it("link vencido não funciona", async () => {
+    const token = "v".repeat(43);
+    await db.insert(schema.passwordResets).values({ tokenHash: createHash("sha256").update(token).digest("hex"), userId: A.collab.userId, expiresAt: new Date(Date.now() - 1000) });
+    expect(await checkResetToken(token)).toBeNull();
+  });
+});
+
+describe("visualização da proposta e vencimentos", () => {
+  it("conta a abertura pelo cliente, ignora a própria empresa e lista o que vence", async () => {
+    const services = await listServices(A.owner.companyId);
+    const { id } = await saveBudget(A.manager, { newClient: { name: "Cliente Visto", phone: "11988887777" }, serviceId: services[0].id, quantity: 10, validityDays: 2 });
+    const { token } = await sendBudget(A.manager, id);
+    await recordProposalView(token, A.owner.companyId); // alguém da empresa abrindo
+    expect((await getBudget(A.manager, id))!.viewCount).toBe(0);
+    await recordProposalView(token, null);
+    await recordProposalView(token, null); // logo em seguida: conta uma vez
+    const b = await getBudget(A.manager, id);
+    expect(b!.viewCount).toBe(1);
+    expect(b!.viewedAt).toBeTruthy();
+    expect(b!.events.some((e) => e.type === "viewed")).toBe(true);
+    const soon = await listExpiringSoon(A.manager, 3);
+    expect(soon.some((s) => s.id === id)).toBe(true);
+    expect((await listExpiringSoon(A.other, 3)).length).toBe(0);
+  });
+});
+
+describe("primeiros passos", () => {
+  it("mostra o que falta para a empresa", async () => {
+    const steps = await getOnboarding(B.owner.companyId);
+    expect(steps.length).toBe(7);
+    expect(steps.find((s) => s.key === "logo")!.done).toBe(false);
+    const stepsA = await getOnboarding(A.owner.companyId);
+    expect(stepsA.find((s) => s.key === "equipe")!.done).toBe(true);
+    expect(stepsA.find((s) => s.key === "proposta")!.done).toBe(true);
   });
 });
 

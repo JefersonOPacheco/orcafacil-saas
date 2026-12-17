@@ -63,6 +63,46 @@ export async function sendEmail(msg: { to: string; subject: string; html: string
   }
 }
 
+export type Brand = { companyName: string; color?: string };
+
+/** Modelo único de e-mail com a marca da empresa (nome e cor). */
+export function brandedEmail(o: {
+  brand: Brand;
+  title: string;
+  intro: string;
+  rows?: [string, string][];
+  button?: { label: string; url: string };
+  note?: string;
+  monoRow?: string;
+}) {
+  const color = /^#[0-9a-f]{6}$/i.test(o.brand.color ?? "") ? o.brand.color! : "#1d4ed8";
+  const rows = o.rows ?? [];
+  const html = `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;overflow:hidden">
+<tr><td style="background:${color};color:#ffffff;padding:20px 24px;font-size:18px;font-weight:bold">${esc(o.brand.companyName)}</td></tr>
+<tr><td style="padding:24px">
+<h1 style="margin:0 0 8px;font-size:20px">${esc(o.title)}</h1>
+<p style="margin:0 0 16px;color:#475569;white-space:pre-line">${esc(o.intro)}</p>
+${
+  rows.length
+    ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px">${rows
+        .map(
+          ([k, v], i) =>
+            `<tr><td style="padding:10px 14px;color:#64748b;font-size:13px;${i ? "border-top:1px solid #e2e8f0;" : ""}">${esc(k)}</td><td style="padding:10px 14px;font-weight:bold;font-size:14px;${i ? "border-top:1px solid #e2e8f0;" : ""}${k === o.monoRow ? "font-family:monospace;letter-spacing:1px;" : ""}">${esc(v)}</td></tr>`,
+        )
+        .join("")}</table>`
+    : ""
+}
+${o.button ? `<p style="margin:20px 0"><a href="${esc(o.button.url)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold">${esc(o.button.label)}</a></p>` : ""}
+${o.note ? `<p style="margin:0;color:#64748b;font-size:13px">${esc(o.note)}</p>` : ""}
+</td></tr>
+<tr><td style="padding:14px 24px;background:#f8fafc;color:#94a3b8;font-size:12px">E-mail automático enviado pelo sistema da ${esc(o.brand.companyName)}.</td></tr>
+</table></td></tr></table></body></html>`;
+  const text = [o.title, "", o.intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), o.button ? `\n${o.button.label}: ${o.button.url}` : "", o.note ? `\n${o.note}` : ""].join("\n");
+  return { html, text };
+}
+
 type AccessEmail = {
   to: string;
   name: string;
@@ -77,41 +117,25 @@ type AccessEmail = {
 
 /** E-mail com o login e a senha temporária (a pessoa cria a própria senha no primeiro acesso). */
 export async function sendAccessEmail(a: AccessEmail) {
-  const color = /^#[0-9a-f]{6}$/i.test(a.color ?? "") ? a.color! : "#1d4ed8";
   const first = a.name.split(" ")[0];
   const title = a.reset ? "Sua senha foi redefinida" : `Bem-vindo(a) à equipe ${a.companyName}`;
   const intro = a.reset
-    ? `O administrador da ${a.companyName} gerou uma nova senha temporária para você.`
-    : `Seu acesso ao sistema da ${a.companyName} foi criado.`;
+    ? `Olá, ${first}! O administrador da ${a.companyName} gerou uma nova senha temporária para você.`
+    : `Olá, ${first}! Seu acesso ao sistema da ${a.companyName} foi criado.`;
   const rows: [string, string][] = [
     ["Endereço", a.loginUrl],
     ["Login (e-mail)", a.to],
     ["Senha temporária", a.password],
   ];
   if (a.employeeCode) rows.push(["Matrícula", a.employeeCode]);
-
-  const html = `<!doctype html><html><body style="margin:0;background:#f1f5f9;font-family:Arial,Helvetica,sans-serif;color:#0f172a">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:24px 12px"><tr><td align="center">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:12px;overflow:hidden">
-<tr><td style="background:${color};color:#ffffff;padding:20px 24px;font-size:18px;font-weight:bold">${esc(a.companyName)}</td></tr>
-<tr><td style="padding:24px">
-<h1 style="margin:0 0 8px;font-size:20px">${esc(title)}</h1>
-<p style="margin:0 0 16px;color:#475569">Olá, ${esc(first)}! ${esc(intro)}</p>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e2e8f0;border-radius:8px">
-${rows
-  .map(
-    ([k, v], i) =>
-      `<tr><td style="padding:10px 14px;color:#64748b;font-size:13px;${i ? "border-top:1px solid #e2e8f0;" : ""}">${esc(k)}</td><td style="padding:10px 14px;font-weight:bold;font-size:14px;${i ? "border-top:1px solid #e2e8f0;" : ""}${k === "Senha temporária" ? "font-family:monospace;letter-spacing:1px;" : ""}">${esc(v)}</td></tr>`,
-  )
-  .join("")}
-</table>
-<p style="margin:20px 0"><a href="${esc(a.loginUrl)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold">Entrar no sistema</a></p>
-<p style="margin:0;color:#64748b;font-size:13px">No primeiro acesso você vai criar a sua própria senha. Não compartilhe a senha temporária com ninguém.</p>
-</td></tr>
-<tr><td style="padding:14px 24px;background:#f8fafc;color:#94a3b8;font-size:12px">Se você não esperava este e-mail, ignore-o ou avise o administrador da ${esc(a.companyName)}.</td></tr>
-</table></td></tr></table></body></html>`;
-
-  const text = `${title}\n\nOlá, ${first}! ${intro}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n\nNo primeiro acesso você vai criar a sua própria senha.`;
-
+  const { html, text } = brandedEmail({
+    brand: { companyName: a.companyName, color: a.color },
+    title,
+    intro,
+    rows,
+    monoRow: "Senha temporária",
+    button: { label: "Entrar no sistema", url: a.loginUrl },
+    note: "No primeiro acesso você vai criar a sua própria senha. Não compartilhe a senha temporária com ninguém.",
+  });
   return sendEmail({ to: a.to, subject: a.reset ? `Nova senha de acesso — ${a.companyName}` : `Seu acesso ao sistema — ${a.companyName}`, html, text, fromName: a.companyName, replyTo: a.replyTo });
 }

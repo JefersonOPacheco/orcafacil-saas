@@ -17,11 +17,43 @@ export type BudgetRow = {
   clientName: string;
   ownerName: string | null;
   source: string;
+  viewedAt?: Date | null;
 };
 
 export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; showOwner?: boolean }) {
   return (
-    <div className="overflow-x-auto">
+    <>
+      {/* Celular: cartões */}
+      <ul className="divide-y divide-slate-100 sm:hidden">
+        {rows.map((r) => {
+          const st = effectiveStatus(r);
+          return (
+            <li key={r.id}>
+              <Link href={`/app/orcamentos/${r.id}`} className="block px-4 py-3 active:bg-slate-50">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-slate-900">{r.clientName}</div>
+                    <div className="truncate text-xs text-slate-500">
+                      #{r.number} · {r.serviceName || "Sem serviço"}
+                      {!r.unknownQuantity && Number(r.quantity) > 0 ? ` · ${formatNumber(Number(r.quantity))} ${unitShort(r.serviceUnit)}` : ""}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right font-semibold tabular-nums">{r.totalCents ? formatMoney(r.totalCents) : "—"}</div>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-2">
+                  <Badge tone={statusTone(st)}>{statusLabel(st)}</Badge>
+                  <span className="text-xs text-slate-400">
+                    {st === "SENT" ? (r.viewedAt ? "✓ cliente abriu · " : "não abriu · ") : ""}
+                    {formatDate(r.createdAt)}
+                  </span>
+                </div>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+      {/* Computador: tabela */}
+    <div className="hidden overflow-x-auto sm:block">
       <table className="table-base">
         <thead>
           <tr>
@@ -62,6 +94,7 @@ export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; sho
                 {showOwner && <td className="hidden text-slate-600 lg:table-cell">{r.ownerName ?? "—"}</td>}
                 <td>
                   <Badge tone={statusTone(st)}>{statusLabel(st)}</Badge>
+                  {st === "SENT" && <div className="mt-0.5 text-[11px] text-slate-500">{r.viewedAt ? "✓ cliente abriu" : "ainda não abriu"}</div>}
                 </td>
                 <td className="text-right font-medium tabular-nums">{r.totalCents ? formatMoney(r.totalCents) : "—"}</td>
                 <td className="hidden text-slate-500 sm:table-cell">{formatDate(r.createdAt)}</td>
@@ -71,5 +104,6 @@ export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; sho
         </tbody>
       </table>
     </div>
+    </>
   );
 }

@@ -10,6 +10,8 @@ import {
 } from "@/server/auth";
 import { audit } from "@/server/audit";
 import { run, type ActionResult } from "@/server/action";
+import { completePasswordReset, requestPasswordReset } from "@/server/password-reset";
+import { emailConfigured } from "@/server/email";
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Informe um e-mail válido").max(120),
@@ -93,4 +95,26 @@ export async function changePasswordAction(_: unknown, fd: FormData): Promise<Ac
     await audit({ userId: user.id, companyId: session?.company?.companyId }, "auth.password_changed");
     if (user.mustChangePassword) redirect(user.isPlatformAdmin && !session?.company ? "/plataforma" : "/app");
   });
+}
+
+export async function forgotPasswordAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const email = z.string().trim().toLowerCase().email("Informe um e-mail válido").max(120).parse(fd.get("email"));
+    if (!emailConfigured()) throw new ActionError("O envio de e-mail não está disponível. Peça ao administrador da sua empresa para gerar uma nova senha.");
+    const ip = await getClientIp();
+    const okEmail = await rateLimit(`reset:email:${email}`, 3, 3600);
+    const okIp = await rateLimit(`reset:ip:${ip}`, 10, 3600);
+    // Mesmo com limite estourado responde igual, para não dar pistas.
+    if (okEmail && okIp) await requestPasswordReset(email);
+  });
+}
+
+export async function resetPasswordWithTokenAction(token: string, _: unknown, fd: FormData): Promise<ActionResult> {
+  const r = await run(async () => {
+    const ip = await getClientIp();
+    if (!(await rateLimit(`reset:token:${ip}`, 20, 3600))) throw new ActionError("Muitas tentativas. Tente mais tarde.");
+    await completePasswordReset(token, { password: fd.get("password"), confirm: fd.get("confirm") });
+  });
+  if (r.ok) redirect("/login?senha=redefinida");
+  return r;
 }

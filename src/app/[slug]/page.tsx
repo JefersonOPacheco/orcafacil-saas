@@ -4,6 +4,7 @@ import { getPublicSite } from "@/server/public-site";
 import { themeCssVars } from "@/lib/site-schema";
 import { formatMoney, unitShort } from "@/lib/calc";
 import { QuoteForm } from "@/components/quote-form";
+import { SiteMobileNav } from "@/components/site-mobile-nav";
 
 export const revalidate = 60;
 
@@ -46,10 +47,31 @@ export default async function CompanySite({ params }: Props) {
     ["#contato", "Contato"],
   ].filter(Boolean) as [string, string][];
   const categories = [...new Set(portfolio.map((p) => p.category).filter(Boolean))];
+  // Dados estruturados para o Google (empresa local, serviços e contato).
+  const base = (process.env.APP_URL ?? "").replace(/\/$/, "");
+  const jsonLd = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "HomeAndConstructionBusiness",
+    name: company.name,
+    description: c.seo.description || c.hero.subtitle,
+    url: base ? `${base}/${company.slug}` : undefined,
+    telephone: c.contact.phone || c.contact.whatsapp || undefined,
+    email: c.contact.email || undefined,
+    address: c.contact.address ? { "@type": "PostalAddress", streetAddress: c.contact.address, addressLocality: c.contact.city || undefined, addressCountry: "BR" } : undefined,
+    areaServed: c.contact.city || undefined,
+    image: logo && base ? `${base}${logo}` : undefined,
+    sameAs: [c.contact.instagram, c.contact.facebook].filter(Boolean),
+    makesOffer: services.map((s) => ({
+      "@type": "Offer",
+      itemOffered: { "@type": "Service", name: s.name, description: s.description || undefined },
+      ...(c.services.showPrices ? { priceSpecification: { "@type": "UnitPriceSpecification", price: (s.priceCents / 100).toFixed(2), priceCurrency: "BRL", unitText: unitShort(s.unit) } } : {}),
+    })),
+  }).replace(/</g, "\\u003c");
 
   return (
     <div style={themeCssVars(theme) as React.CSSProperties} className="scroll-smooth bg-white font-site text-slate-800">
-      <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-30 border-b border-slate-100 bg-white/95 backdrop-blur">
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLd }} />
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <a href="#topo" className="flex min-w-0 items-center gap-2">
             {logo ? (
@@ -66,11 +88,15 @@ export default async function CompanySite({ params }: Props) {
               </a>
             ))}
           </nav>
-          {c.quote.show && (
-            <a href="#orcamento" className="site-btn shrink-0 bg-brand px-4 py-2 text-sm font-semibold text-brand-contrast hover:bg-brand-dark">
-              {c.hero.ctaPrimary || "Orçamento"}
-            </a>
-          )}
+          <div className="flex items-center gap-1">
+            {c.quote.show && (
+              <a href="#orcamento" className="site-btn shrink-0 bg-brand px-3 py-2 text-sm font-semibold text-brand-contrast hover:bg-brand-dark sm:px-4">
+                <span className="sm:hidden">Orçamento</span>
+                <span className="hidden sm:inline">{c.hero.ctaPrimary || "Orçamento"}</span>
+              </a>
+            )}
+            <SiteMobileNav links={nav} />
+          </div>
         </div>
       </header>
 
