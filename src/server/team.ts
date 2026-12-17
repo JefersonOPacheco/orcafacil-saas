@@ -22,7 +22,8 @@ export async function listTeam(companyId: string) {
       jobTitle: schema.memberships.jobTitle,
       createdAt: schema.memberships.createdAt,
       mustChangePassword: schema.users.mustChangePassword,
-      lastLogin: sql<Date | null>`(select max(created_at) from sessions s where s.user_id = "users"."id")`,
+      lastLogin: schema.users.lastLoginAt,
+      startDate: schema.memberships.startDate,
     })
     .from(schema.memberships)
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
@@ -39,6 +40,12 @@ const employeeCode = z
   .regex(/^[A-Za-z0-9._-]*$/, "Use só letras, números, ponto, hífen ou sublinhado na matrícula")
   .optional();
 
+const dateField = z
+  .union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida")])
+  .nullable()
+  .optional()
+  .transform((v) => v || null);
+
 const memberSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome").max(100),
   email: z.string().trim().toLowerCase().email("E-mail inválido").max(120),
@@ -47,6 +54,7 @@ const memberSchema = z.object({
   departmentId: z.string().uuid().nullable().optional(),
   employeeCode,
   jobTitle: z.string().trim().max(60).default(""),
+  startDate: dateField,
 });
 
 /* ----------------------------- departamentos ----------------------------- */
@@ -154,7 +162,7 @@ export async function createMember(ctx: CompanyCtx, raw: unknown) {
       .insert(schema.users)
       .values({ email: input.email, name: input.name, passwordHash, mustChangePassword: true })
       .returning({ id: schema.users.id });
-    await tx.insert(schema.memberships).values({ userId: u.id, companyId: ctx.companyId, role: input.role, managerUserId, departmentId, employeeCode, jobTitle: input.jobTitle });
+    await tx.insert(schema.memberships).values({ userId: u.id, companyId: ctx.companyId, role: input.role, managerUserId, departmentId, employeeCode, jobTitle: input.jobTitle, startDate: input.startDate });
     return u.id;
   }).catch((e) => {
     if (isUniqueViolation(e)) throw new ActionError(`A matrícula ${employeeCode} já está em uso.`);
@@ -171,6 +179,7 @@ const updateSchema = z.object({
   departmentId: z.string().uuid().nullable().optional(),
   employeeCode,
   jobTitle: z.string().trim().max(60).default(""),
+  startDate: dateField,
   active: z.boolean(),
 });
 
@@ -209,7 +218,7 @@ export async function updateMember(ctx: CompanyCtx, userId: string, raw: unknown
   await db.transaction(async (tx) => {
     await tx
       .update(schema.memberships)
-      .set({ role: input.role, managerUserId, active: input.active, departmentId, employeeCode, jobTitle: input.jobTitle })
+      .set({ role: input.role, managerUserId, active: input.active, departmentId, employeeCode, jobTitle: input.jobTitle, startDate: input.startDate })
       .where(eq(schema.memberships.id, m.id));
     // Só altera o nome se a pessoa pertence apenas a esta empresa.
     const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(schema.memberships).where(eq(schema.memberships.userId, userId));

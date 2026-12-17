@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireCompany } from "@/server/auth";
 import { getProject, listMembers } from "@/server/clients-projects";
-import { Badge, Card, PageHeader, formatDate } from "@/components/ui";
+import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm } from "@/components/forms";
 import { ProjectEditor } from "@/components/project-editor";
 import { toggleStageAction } from "@/actions/projects";
@@ -39,6 +39,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           )
         }
       />
+      {p.status === "CANCELLED" && (
+        <div className="mb-6">
+          <Alert tone="error">
+            <strong>Obra cancelada</strong>
+            {p.cancelledAt ? ` em ${formatDate(p.cancelledAt, true)}` : ""}
+            {p.cancelledByName ? ` por ${p.cancelledByName}` : ""}.
+            {p.cancelReason && <p className="mt-1 whitespace-pre-line">Justificativa: “{p.cancelReason}”</p>}
+          </Alert>
+        </div>
+      )}
       <div className="grid gap-6 lg:grid-cols-5">
         <Card title={`Andamento — ${pct}%`} className="lg:col-span-2" padded={false}>
           <div className="px-5 pt-4">

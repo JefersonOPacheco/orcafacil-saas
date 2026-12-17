@@ -45,6 +45,7 @@ export const users = pgTable(
     isPlatformAdmin: boolean("is_platform_admin").notNull().default(false),
     mustChangePassword: boolean("must_change_password").notNull().default(false),
     active: boolean("active").notNull().default(true),
+    lastLoginAt: timestamp("last_login_at", { withTimezone: true }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -95,6 +96,8 @@ export const memberships = pgTable(
     /** Matrícula do funcionário — única dentro da empresa. */
     employeeCode: text("employee_code"),
     jobTitle: text("job_title").notNull().default(""),
+    /** Data de admissão (AAAA-MM-DD). */
+    startDate: text("start_date"),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
@@ -230,6 +233,8 @@ export const materials = pgTable(
   {
     id: id(),
     companyId: companyRef(),
+    /** Código do material (SKU) — único na empresa; é por ele que a planilha atualiza. */
+    sku: text("sku").notNull(),
     name: text("name").notNull(),
     category: text("category").notNull().default("Geral"),
     /** Unidade base de consumo: un, m, m2, kg, l. */
@@ -244,7 +249,7 @@ export const materials = pgTable(
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("materials_company_idx").on(t.companyId)],
+  (t) => [index("materials_company_idx").on(t.companyId), uniqueIndex("materials_company_sku_uq").on(t.companyId, sql`lower(${t.sku})`)],
 );
 
 export const kits = pgTable(
@@ -438,6 +443,9 @@ export const projects = pgTable(
     startDate: text("start_date"),
     endDate: text("end_date"),
     notes: text("notes").notNull().default(""),
+    cancelReason: text("cancel_reason"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledById: uuid("cancelled_by_id").references(() => users.id, { onDelete: "set null" }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },

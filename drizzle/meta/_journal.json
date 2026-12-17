@@ -22,6 +22,13 @@
       "when": 1797537648752,
       "tag": "0002_dados_existentes",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797539216746,
+      "tag": "0003_sku_cancelamento_acesso",
+      "breakpoints": true
     }
   ]
 }

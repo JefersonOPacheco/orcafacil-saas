@@ -15,9 +15,12 @@ import {
   approveBudget, createPublicRequest, declineBudget, duplicateBudget, getBudget, getPublicBudget, getStats, listBudgets,
   rejectBudget, reopenBudget, saveBudget, sendBudget, signBudget, submitForApproval,
 } from "@/server/budgets";
-import { listKits, listMaterials, listServices } from "@/server/catalog";
+import { importMaterialRows, importMaterialsCsv, listKits, listMaterials, listServices, saveMaterial } from "@/server/catalog";
+import { getPerformance } from "@/server/performance";
+import { buildExport } from "@/server/exports";
+import { toCsv, toXlsx, readXlsx } from "@/server/spreadsheet";
 import { expandKit } from "@/lib/calc";
-import { getProject, listClients, listProjects } from "@/server/clients-projects";
+import { getProject, listClients, listProjects, updateProject } from "@/server/clients-projects";
 import { listCompanies } from "@/server/platform";
 import { createMember as createMember2, deleteDepartment, listDepartments, listTeam, saveDepartment, updateMember } from "@/server/team";
 
@@ -265,6 +268,95 @@ describe("departamentos e matrícula", () => {
     expect(depts.some((d) => d.name === "RH")).toBe(true);
     const team = await listTeam(A.owner.companyId);
     expect(team.find((t) => t.userId === m.userId)!.departmentId).toBeNull();
+  });
+});
+
+describe("materiais por código (SKU)", () => {
+  it("catálogo inicial tem códigos e a planilha atualiza pelo código, inclusive o nome", async () => {
+    const mats = await listMaterials(A.owner.companyId);
+    expect(mats.every((m) => /^MAT-\d{4}$/.test(m.sku))).toBe(true);
+    const placa = mats.find((m) => m.name.startsWith("Placa de drywall ST"))!;
+    const csv = [
+      "sku;nome;categoria;unidade_base;qtd_por_embalagem;embalagem;preco;ativo",
+      `${placa.sku};Placa ST renomeada;Placas;m2;2,16;Placa (2,16 m²);49,90;sim`,
+      "NOVO-1;Material novo com código;Geral;un;1;un;10,00;sim",
+      ";Material sem código;Geral;un;1;un;5,00;sim",
+    ].join("\n");
+    const r = await importMaterialsCsv(A.owner, csv);
+    expect(r).toMatchObject({ created: 2, updated: 1 });
+    const after = await listMaterials(A.owner.companyId);
+    const p2 = after.find((m) => m.id === placa.id)!;
+    expect(p2.name).toBe("Placa ST renomeada");
+    expect(p2.priceCents).toBe(4990);
+    expect(after.find((m) => m.sku === "NOVO-1")).toBeTruthy();
+    expect(after.find((m) => m.name === "Material sem código")!.sku).toBe(`MAT-${String(mats.length + 1).padStart(4, "0")}`);
+    // mesmo nome de outro material NÃO atualiza (só o código manda)
+    await importMaterialRows(A.owner, [["sku", "nome", "preco"], ["", "Placa ST renomeada", "1,00"]]);
+    expect((await listMaterials(A.owner.companyId)).find((m) => m.id === placa.id)!.priceCents).toBe(4990);
+  });
+
+  it("código repetido é recusado e planilha sem coluna sku dá erro claro", async () => {
+    const mats = await listMaterials(A.owner.companyId);
+    await expect(saveMaterial(A.owner, { sku: mats[0].sku.toLowerCase(), name: "Dup", packageSize: 1, packageLabel: "un", priceCents: 1 })).rejects.toThrow(/já é usado/);
+    await expect(importMaterialRows(A.owner, [["nome", "preco"], ["x", "1"]])).rejects.toThrow(/coluna sku/);
+  });
+
+  it("Excel exportado volta na importação", async () => {
+    const exp = await buildExport(A.owner, "materiais");
+    const buf = await toXlsx("Materiais", exp.columns, exp.rows);
+    const rows = await readXlsx(buf);
+    expect(rows[0][0]).toBe("sku");
+    const r = await importMaterialRows(A.owner, rows);
+    expect(r.created).toBe(0);
+    expect(r.updated).toBe(exp.rows.length);
+    expect(r.errors).toEqual([]);
+  });
+});
+
+describe("cancelamento de obra", () => {
+  it("exige justificativa, registra quem cancelou e limpa ao reativar", async () => {
+    const [proj] = await listProjects(A.owner);
+    const full = await getProject(A.manager, proj.id);
+    const base = { name: full!.name, responsibleId: full!.responsibleId, startDate: null, endDate: null, notes: "", stages: full!.stages.map((s) => ({ id: s.id, name: s.name, description: s.description, done: s.done })) };
+    await expect(updateProject(A.manager, proj.id, { ...base, status: "CANCELLED" })).rejects.toThrow(/justificativa/);
+    await expect(updateProject(A.manager, proj.id, { ...base, status: "CANCELLED", cancelReason: "curto" })).rejects.toThrow(/justificativa/);
+    await expect(updateProject(A.collab, proj.id, { ...base, status: "CANCELLED", cancelReason: "Cliente desistiu da obra" })).rejects.toThrow(/gestores/);
+    await updateProject(A.manager, proj.id, { ...base, status: "CANCELLED", cancelReason: "Cliente desistiu da obra por mudança" });
+    const c = await getProject(A.manager, proj.id);
+    expect(c!.status).toBe("CANCELLED");
+    expect(c!.cancelReason).toBe("Cliente desistiu da obra por mudança");
+    expect(c!.cancelledByName).toBe("Gestor");
+    await updateProject(A.manager, proj.id, { ...base, status: "IN_PROGRESS" });
+    expect((await getProject(A.manager, proj.id))!.cancelReason).toBeNull();
+  });
+});
+
+describe("exportações e desempenho", () => {
+  it("exporta clientes e orçamentos respeitando a visibilidade", async () => {
+    const all = await buildExport(A.owner, "orcamentos");
+    const mine = await buildExport(A.other, "orcamentos");
+    expect(all.rows.length).toBeGreaterThan(0);
+    expect(mine.rows.length).toBe(0);
+    const csv = toCsv((await buildExport(A.owner, "clientes")).columns, (await buildExport(A.owner, "clientes")).rows);
+    expect(csv.split("\r\n")[0]).toContain("Nome;Telefone;E-mail");
+    expect((await buildExport(B.owner, "clientes")).rows.every((r) => r[0] !== "Cliente Teste")).toBe(true);
+  });
+
+  it("protege contra fórmula maliciosa no CSV", () => {
+    expect(toCsv([{ header: "x" }], [["=HYPERLINK(1)"]])).toContain("'=HYPERLINK(1)");
+  });
+
+  it("desempenho: dono vê todos, gestor vê a equipe, números batem com o painel", async () => {
+    const owner = await getPerformance(A.owner);
+    const mgr = await getPerformance(A.manager);
+    expect(owner.people.length).toBeGreaterThan(mgr.people.length);
+    expect(mgr.people.every((p) => p.userId === A.manager.userId || p.managerUserId === A.manager.userId)).toBe(true);
+    const colab = owner.people.find((p) => p.userId === A.collab.userId)!;
+    expect(colab.won).toBe(1);
+    expect(colab.avgDaysToClose).not.toBeNull();
+    const team = owner.teams.find((t) => t.userId === A.manager.userId)!;
+    expect(team.won).toBeGreaterThanOrEqual(colab.won);
+    expect(team.teamSize).toBe(1);
   });
 });
 

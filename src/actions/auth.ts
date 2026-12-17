@@ -49,6 +49,7 @@ export async function loginAction(_: unknown, fd: FormData): Promise<ActionResul
   }
 
   await clearRateLimit(`login:email:${email}`);
+  await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   await createSession(user.id, active?.companyId ?? null);
   await audit({ userId: user.id, companyId: active?.companyId }, "auth.login");
   redirect(user.mustChangePassword ? "/trocar-senha" : active ? "/app" : "/plataforma");

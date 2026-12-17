@@ -6,6 +6,7 @@ import { ImageUpload } from "@/components/image-upload";
 import { serviceImageAction } from "@/actions/catalog";
 import { formatMoney, unitShort } from "@/lib/calc";
 import { CatalogTabs } from "./tabs";
+import { ExportButtons } from "@/components/export-buttons";
 
 export const metadata = { title: "Serviços" };
 
@@ -15,7 +16,7 @@ export default async function ServicesPage() {
   const stages = await Promise.all(services.map((s) => getServiceStages(ctx.companyId, s.id)));
   return (
     <>
-      <PageHeader title="Serviços e materiais" subtitle="Uma única tabela de preços: o que aparece no site é exatamente o que entra nos orçamentos." />
+      <PageHeader title="Serviços e materiais" subtitle="Uma única tabela de preços: o que aparece no site é exatamente o que entra nos orçamentos." actions={<ExportButtons kind="servicos" />} />
       <CatalogTabs current="servicos" />
       <div className="space-y-3">
         {services.map((s, i) => (

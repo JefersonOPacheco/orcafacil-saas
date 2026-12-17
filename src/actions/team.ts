@@ -38,6 +38,7 @@ export async function createMemberAction(_: unknown, fd: FormData): Promise<Acti
       departmentId: field(fd, "departmentId"),
       employeeCode: field(fd, "employeeCode") ?? undefined,
       jobTitle: fd.get("jobTitle") ?? "",
+      startDate: field(fd, "startDate"),
     });
     const emailSent = await emailAccess(ctx, r);
     revalidatePath("/app/equipe");
@@ -56,6 +57,7 @@ export async function updateMemberAction(_: unknown, fd: FormData): Promise<Acti
       departmentId: field(fd, "departmentId"),
       employeeCode: field(fd, "employeeCode") ?? undefined,
       jobTitle: fd.get("jobTitle") ?? "",
+      startDate: field(fd, "startDate"),
       active: fd.get("active") === "on",
     });
     revalidatePath("/app/equipe");

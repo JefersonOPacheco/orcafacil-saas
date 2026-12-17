@@ -133,7 +133,7 @@ export function ServiceForm({ initial, onDone }: { initial?: ServiceData; onDone
   );
 }
 
-type Material = { id: string; name: string; baseUnit: string; packageSize: number; packageLabel: string; priceCents: number; active: boolean; category: string };
+type Material = { id: string; sku: string; name: string; baseUnit: string; packageSize: number; packageLabel: string; priceCents: number; active: boolean; category: string };
 type KitData = { id?: string; name: string; description: string; serviceId: string | null; active: boolean; items: { materialId: string; consumptionPerUnit: number; wastePercent: number }[] };
 
 export function KitForm({ initial, materials, services }: { initial?: KitData; materials: Material[]; services: { id: string; name: string; unit: string }[] }) {
@@ -228,7 +228,7 @@ export function KitForm({ initial, materials, services }: { initial?: KitData; m
                       <option value="">Escolha…</option>
                       {materials.map((mm) => (
                         <option key={mm.id} value={mm.id} disabled={!mm.active}>
-                          {mm.name} ({mm.packageLabel})
+                          {mm.sku} · {mm.name} ({mm.packageLabel})
                         </option>
                       ))}
                     </select>

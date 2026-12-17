@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
-import { db, schema } from "@/db";
+import { db, schema, type Tx } from "@/db";
 import { ActionError, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
 import { parseDecimal, parseMoneyToCents, type KitRule } from "@/lib/calc";
@@ -77,8 +77,15 @@ export async function listMaterials(companyId: string, onlyActive = false) {
   return rows.map((m) => ({ ...m, packageSize: Number(m.packageSize) }));
 }
 
+const skuSchema = z
+  .string()
+  .trim()
+  .max(40, "Código muito longo")
+  .regex(/^[A-Za-z0-9._\-/]*$/, "Use no código só letras, números, ponto, hífen, barra ou sublinhado");
+
 export const materialSchema = z.object({
   id: z.string().uuid().optional(),
+  sku: skuSchema.optional(),
   name: z.string().trim().min(2).max(120),
   category: z.string().trim().min(1).max(60).default("Geral"),
   baseUnit: z.enum(UNITS).default("un"),
@@ -88,9 +95,35 @@ export const materialSchema = z.object({
   active: z.boolean().default(true),
 });
 
+/** Próximo código automático: MAT-0001, MAT-0002... */
+export async function nextSku(companyId: string, tx: Tx | typeof db = db) {
+  const [r] = await tx
+    .select({
+      n: sql<number>`coalesce(max(case when ${schema.materials.sku} ~* '^MAT-[0-9]{1,9}$' then substring(${schema.materials.sku} from 5)::int end), 0) + 1`,
+    })
+    .from(schema.materials)
+    .where(eq(schema.materials.companyId, companyId));
+  return `MAT-${String(Number(r.n)).padStart(4, "0")}`;
+}
+
+function isUnique(e: unknown) {
+  const err = e as { code?: string; cause?: { code?: string } };
+  return err?.code === "23505" || err?.cause?.code === "23505";
+}
+
 export async function saveMaterial(ctx: CompanyCtx, raw: unknown) {
-  const { id, ...data } = materialSchema.parse(raw);
-  const values = { ...data, packageSize: String(data.packageSize) };
+  const { id, sku: rawSku, ...data } = materialSchema.parse(raw);
+  try {
+    return await saveMaterialInner(ctx, id, rawSku, data);
+  } catch (e) {
+    if (isUnique(e)) throw new ActionError(`O código ${rawSku} já é usado por outro material.`);
+    throw e;
+  }
+}
+
+async function saveMaterialInner(ctx: CompanyCtx, id: string | undefined, rawSku: string | undefined, data: Omit<z.infer<typeof materialSchema>, "id" | "sku">) {
+  const sku = rawSku || (id ? undefined : await nextSku(ctx.companyId));
+  const values = { ...data, packageSize: String(data.packageSize), ...(sku ? { sku } : {}) };
   if (id) {
     const r = await db
       .update(schema.materials)
@@ -101,12 +134,24 @@ export async function saveMaterial(ctx: CompanyCtx, raw: unknown) {
     await audit(ctx, "material.update", "material", id, { priceCents: data.priceCents });
     return { id };
   }
-  const [r] = await db.insert(schema.materials).values({ ...values, companyId: ctx.companyId }).returning({ id: schema.materials.id });
+  const [r] = await db
+    .insert(schema.materials)
+    .values({ ...values, sku: sku!, companyId: ctx.companyId })
+    .returning({ id: schema.materials.id });
   await audit(ctx, "material.create", "material", r.id);
   return r;
 }
 
-const CSV_HEADER = ["nome", "categoria", "unidade_base", "qtd_por_embalagem", "embalagem", "preco", "ativo"];
+const CSV_HEADER = ["sku", "nome", "categoria", "unidade_base", "qtd_por_embalagem", "embalagem", "preco", "ativo"];
+
+/** Linhas da planilha de materiais (mesmo formato para exportar e importar). */
+export async function materialRows(companyId: string) {
+  const rows = await listMaterials(companyId);
+  return {
+    header: CSV_HEADER,
+    rows: rows.map((m) => [m.sku, m.name, m.category, m.baseUnit, m.packageSize, m.packageLabel, m.priceCents / 100, m.active ? "sim" : "nao"]),
+  };
+}
 
 function csvCell(v: string) {
   const s = String(v ?? "");
@@ -120,7 +165,7 @@ export async function exportMaterialsCsv(companyId: string) {
   const lines = [CSV_HEADER.join(";")];
   for (const m of rows) {
     lines.push(
-      [m.name, m.category, m.baseUnit, String(m.packageSize).replace(".", ","), m.packageLabel, (m.priceCents / 100).toFixed(2).replace(".", ","), m.active ? "sim" : "nao"]
+      [m.sku, m.name, m.category, m.baseUnit, String(m.packageSize).replace(".", ","), m.packageLabel, (m.priceCents / 100).toFixed(2).replace(".", ","), m.active ? "sim" : "nao"]
         .map(csvCell)
         .join(";"),
     );
@@ -162,23 +207,34 @@ function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim()));
 }
 
-/** Importa/atualiza materiais por nome. Retorna quantos foram criados e atualizados. */
+/**
+ * Importa a planilha: atualiza pelo código (SKU). Linha com SKU que não existe cria material
+ * com esse código; linha sem SKU cria material com código automático. O nome pode mudar à vontade.
+ */
 export async function importMaterialsCsv(ctx: CompanyCtx, text: string) {
   if (text.length > 1_000_000) throw new ActionError("Arquivo muito grande (máx. 1 MB).");
-  const rows = parseCsv(text);
+  return importMaterialRows(ctx, parseCsv(text));
+}
+
+export async function importMaterialRows(ctx: CompanyCtx, rows: string[][]) {
   if (rows.length < 2) throw new ActionError("Planilha vazia.");
-  const header = rows[0].map((h) => h.trim().toLowerCase());
+  const header = rows[0].map((h) => String(h ?? "").trim().toLowerCase().replace(/^\uFEFF/, ""));
   const idx = (k: string) => header.indexOf(k);
   if (idx("nome") < 0 || idx("preco") < 0) throw new ActionError(`Cabeçalho esperado: ${CSV_HEADER.join(";")}`);
+  if (idx("sku") < 0) throw new ActionError("A planilha precisa da coluna sku. Baixe a planilha atual e edite sobre ela.");
   const existing = await listMaterials(ctx.companyId);
+  const bySku = new Map(existing.map((m) => [m.sku.toLowerCase(), m]));
   let created = 0;
   let updated = 0;
   const errors: string[] = [];
+  const seen = new Set<string>();
   await db.transaction(async (tx) => {
     for (let r = 1; r < rows.length && r <= 2000; r++) {
       const row = rows[r];
-      const get = (k: string) => (idx(k) >= 0 ? (row[idx(k)] ?? "").trim().replace(/^'/, "") : "");
+      const get = (k: string) => (idx(k) >= 0 ? String(row[idx(k)] ?? "").trim().replace(/^'/, "") : "");
+      if (!row.some((c) => String(c ?? "").trim())) continue;
       const parsed = materialSchema.safeParse({
+        sku: get("sku"),
         name: get("nome"),
         category: get("categoria") || "Geral",
         baseUnit: get("unidade_base") || "un",
@@ -191,8 +247,14 @@ export async function importMaterialsCsv(ctx: CompanyCtx, text: string) {
         errors.push(`Linha ${r + 1}: ${parsed.error.issues[0]?.message}`);
         continue;
       }
-      const { id: _i, ...d } = parsed.data;
-      const match = existing.find((m) => m.name.toLowerCase() === d.name.toLowerCase());
+      const { id: _i, sku: rawSku, ...d } = parsed.data;
+      const key = (rawSku ?? "").toLowerCase();
+      if (key && seen.has(key)) {
+        errors.push(`Linha ${r + 1}: código ${rawSku} repetido na planilha.`);
+        continue;
+      }
+      if (key) seen.add(key);
+      const match = key ? bySku.get(key) : undefined;
       if (match) {
         await tx
           .update(schema.materials)
@@ -200,7 +262,9 @@ export async function importMaterialsCsv(ctx: CompanyCtx, text: string) {
           .where(and(eq(schema.materials.id, match.id), eq(schema.materials.companyId, ctx.companyId)));
         updated++;
       } else {
-        await tx.insert(schema.materials).values({ ...d, packageSize: String(d.packageSize), companyId: ctx.companyId });
+        const sku = rawSku || (await nextSku(ctx.companyId, tx));
+        await tx.insert(schema.materials).values({ ...d, sku, packageSize: String(d.packageSize), companyId: ctx.companyId });
+        bySku.set(sku.toLowerCase(), { ...d, sku, id: "", packageSize: d.packageSize } as never);
         created++;
       }
     }

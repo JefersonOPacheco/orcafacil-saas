@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireCompany } from "@/server/auth";
 import { listClients } from "@/server/clients-projects";
 import { Card, Empty, PageHeader, formatDate } from "@/components/ui";
+import { ExportButtons } from "@/components/export-buttons";
 
 export const metadata = { title: "Clientes" };
 
@@ -11,7 +12,17 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
   const rows = await listClients(ctx, q.slice(0, 80), 200);
   return (
     <>
-      <PageHeader title="Clientes" actions={<Link href="/app/clientes/novo" className="btn-primary">+ Novo cliente</Link>} />
+      <PageHeader
+        title="Clientes"
+        actions={
+          <>
+            {ctx.role !== "COLLABORATOR" && <ExportButtons kind="clientes" />}
+            <Link href="/app/clientes/novo" className="btn-primary">
+              + Novo cliente
+            </Link>
+          </>
+        }
+      />
       <Card padded={false}>
         <form className="flex gap-2 border-b border-slate-100 p-3">
           <input name="q" defaultValue={q} placeholder="Buscar por nome, telefone, e-mail ou documento" className="input" />

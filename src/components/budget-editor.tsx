@@ -8,7 +8,7 @@ import { searchClientsAction } from "@/actions/clients";
 import { cn } from "./ui";
 
 type Service = { id: string; name: string; unit: string; priceCents: number; active: boolean };
-type Material = { id: string; name: string; category: string; packageLabel: string; priceCents: number; active: boolean };
+type Material = { id: string; sku: string; name: string; category: string; packageLabel: string; priceCents: number; active: boolean };
 type Kit = { id: string; name: string; description: string; serviceId: string | null; rules: KitRule[] };
 type Address = { zip?: string; street?: string; number?: string; complement?: string; district?: string; city?: string; state?: string };
 type Item = { key: string; materialId: string | null; name: string; unitLabel: string; quantity: string; unitPrice: string; fromKit?: string };
@@ -362,7 +362,7 @@ export function BudgetEditor({
                     <optgroup key={cat} label={cat}>
                       {ms.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.name} ({m.packageLabel}) — {formatMoney(m.priceCents)}
+                          {m.sku} · {m.name} ({m.packageLabel}) — {formatMoney(m.priceCents)}
                         </option>
                       ))}
                     </optgroup>

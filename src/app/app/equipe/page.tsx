@@ -4,6 +4,7 @@ import { listDepartments, listTeam, nextEmployeeCode } from "@/server/team";
 import { emailConfigured } from "@/server/email";
 import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
+import { ExportButtons } from "@/components/export-buttons";
 import { createMemberAction, resetPasswordAction, updateMemberAction } from "@/actions/team";
 import { ROLE_LABEL, type Role } from "@/lib/budget-status";
 
@@ -16,6 +17,16 @@ const ROLE_HELP: Record<Role, string> = {
 };
 
 type Dept = { id: string; name: string; active: boolean };
+
+function tenure(start: string) {
+  const d = new Date(start + "T12:00:00");
+  const months = Math.max(0, (new Date().getFullYear() - d.getFullYear()) * 12 + new Date().getMonth() - d.getMonth());
+  if (months < 1) return "menos de 1 mês";
+  if (months < 12) return `${months} ${months === 1 ? "mês" : "meses"}`;
+  const y = Math.floor(months / 12);
+  const m = months % 12;
+  return `${y} ${y === 1 ? "ano" : "anos"}${m ? ` e ${m} ${m === 1 ? "mês" : "meses"}` : ""}`;
+}
 
 function DeptSelect({ depts, value }: { depts: Dept[]; value?: string | null }) {
   return (
@@ -46,9 +57,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         title="Equipe"
         subtitle="Quem acessa o sistema, o que cada um pode fazer e em qual departamento está."
         actions={
-          <Link href="/app/empresa" className="btn-secondary">
-            Gerenciar departamentos
-          </Link>
+          <>
+            <ExportButtons kind="equipe" />
+            <Link href="/app/empresa" className="btn-secondary">
+              Gerenciar departamentos
+            </Link>
+          </>
         }
       />
       {!mailOn && (
@@ -118,6 +132,10 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     </label>
                   </div>
                   <label className="block">
+                    <span className="label">Data de admissão</span>
+                    <input type="date" name="startDate" defaultValue={m.startDate ?? ""} className="input" />
+                  </label>
+                  <label className="block">
                     <span className="label">Acesso no sistema</span>
                     <select name="role" defaultValue={m.role} className="input">
                       {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
@@ -167,7 +185,12 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     </SubmitButton>
                   </ActionForm>
                   <dl className="mt-6 space-y-1 text-xs text-slate-500">
-                    <div>Cadastrado em {formatDate(m.createdAt)}</div>
+                    <div>Cadastrado no sistema em {formatDate(m.createdAt)}</div>
+                    {m.startDate && (
+                      <div>
+                        Admissão em {formatDate(m.startDate + "T12:00:00")} · {tenure(m.startDate)} de casa
+                      </div>
+                    )}
                   </dl>
                 </div>
               </div>
@@ -209,10 +232,16 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 <input name="jobTitle" className="input" maxLength={60} />
               </label>
             </div>
-            <label className="block">
-              <span className="label">Departamento</span>
-              <DeptSelect depts={depts} />
-            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="label">Departamento</span>
+                <DeptSelect depts={depts} />
+              </label>
+              <label className="block">
+                <span className="label">Admissão</span>
+                <input type="date" name="startDate" className="input" />
+              </label>
+            </div>
             <label className="block">
               <span className="label">Acesso no sistema</span>
               <select name="role" defaultValue="COLLABORATOR" className="input">

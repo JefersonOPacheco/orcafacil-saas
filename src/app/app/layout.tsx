@@ -4,7 +4,7 @@ import { getSettings } from "@/server/settings";
 import { getStats } from "@/server/budgets";
 import { themeCssVars } from "@/lib/site-schema";
 import { ROLE_LABEL } from "@/lib/budget-status";
-import { AppNav, type NavItem } from "@/components/app-nav";
+import { MobileNav, SidebarNav, type NavItem } from "@/components/app-nav";
 import { logoutAction } from "@/actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -20,6 +20,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/app/clientes", label: "Clientes", icon: "users" },
     { href: "/app/obras", label: "Obras", icon: "build" },
   ];
+  if (ctx.role !== "COLLABORATOR") items.push({ href: "/app/desempenho", label: "Desempenho", icon: "chart" });
   if (ctx.role === "OWNER") {
     items.push(
       { href: "/app/catalogo", label: "Serviços e materiais", icon: "box" },
@@ -33,8 +34,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen lg:flex">
-      <aside className="no-print border-b border-slate-200 bg-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
-        <div className="flex items-center justify-between gap-2 px-4 py-4">
+      <aside className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
+        <div className="flex h-14 items-center justify-between gap-2 px-4 lg:h-auto lg:py-4">
           <Link href="/app" className="flex min-w-0 items-center gap-2">
             {settings.logoAssetId ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -45,11 +46,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             <span className="truncate text-sm font-semibold">{ctx.companyName}</span>
           </Link>
           <div className="lg:hidden">
-            <AppNav items={items} />
+            <MobileNav items={items} userName={ctx.user.name} roleLabel={ROLE_LABEL[ctx.role]} siteHref={`/${ctx.companySlug}`} logout={logoutAction} />
           </div>
         </div>
         <div className="hidden flex-1 overflow-y-auto px-3 lg:block">
-          <AppNav items={items} />
+          <SidebarNav items={items} />
         </div>
         <div className="hidden border-t border-slate-100 p-4 lg:block">
           <div className="truncate text-sm font-medium">{ctx.user.name}</div>
@@ -66,9 +67,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
         <div className="mx-auto max-w-6xl">{children}</div>
-        <form action={logoutAction} className="no-print mt-10 text-center lg:hidden">
-          <button className="btn-ghost btn-sm">Sair da conta</button>
-        </form>
       </main>
     </div>
   );

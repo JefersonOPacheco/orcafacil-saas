@@ -12,10 +12,11 @@ export function ProjectEditor({
   members,
 }: {
   id: string;
-  initial: { name: string; status: string; responsibleId: string | null; startDate: string | null; endDate: string | null; notes: string; stages: Stage[] };
+  initial: { name: string; status: string; responsibleId: string | null; startDate: string | null; endDate: string | null; notes: string; stages: Stage[]; cancelReason?: string | null };
   members: { id: string; name: string }[];
 }) {
-  const [f, setF] = useState(initial);
+  const [f, setF] = useState({ ...initial, cancelReason: "" });
+  const cancelling = f.status === "CANCELLED" && initial.status !== "CANCELLED";
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
@@ -28,6 +29,11 @@ export function ProjectEditor({
     setF({ ...f, stages: s });
   };
   function save() {
+    if (cancelling && f.cancelReason.trim().length < 10) {
+      setMsg({ ok: false, text: "Escreva a justificativa do cancelamento (pelo menos 10 caracteres)." });
+      return;
+    }
+    if (cancelling && !window.confirm("Cancelar esta obra?")) return;
     start(async () => {
       const r = await updateProjectAction(id, f);
       setMsg(r.ok ? { ok: true, text: "Obra atualizada." } : { ok: false, text: r.error });
@@ -49,6 +55,19 @@ export function ProjectEditor({
             <option value="CANCELLED">Cancelada</option>
           </select>
         </label>
+        {cancelling && (
+          <label className="block sm:col-span-2">
+            <span className="label text-red-700">Justificativa do cancelamento *</span>
+            <textarea
+              className="input min-h-24 border-red-300"
+              value={f.cancelReason}
+              maxLength={1000}
+              placeholder="Ex.: cliente desistiu da obra por mudança de endereço; combinado reembolso do sinal."
+              onChange={(e) => setF({ ...f, cancelReason: e.target.value })}
+            />
+            <span className="mt-1 block text-xs text-slate-500">Fica registrado quem cancelou, quando e por quê.</span>
+          </label>
+        )}
         <label className="block">
           <span className="label">Responsável</span>
           <select className="input" value={f.responsibleId ?? ""} onChange={(e) => setF({ ...f, responsibleId: e.target.value || null })}>
@@ -102,8 +121,8 @@ export function ProjectEditor({
         <textarea className="input min-h-20" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
       </label>
       {msg && <p className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
-      <button type="button" className="btn-primary" onClick={save} disabled={pending}>
-        {pending ? "Salvando..." : "Salvar obra"}
+      <button type="button" className={cancelling ? "btn-danger" : "btn-primary"} onClick={save} disabled={pending}>
+        {pending ? "Salvando..." : cancelling ? "Cancelar obra" : "Salvar obra"}
       </button>
     </div>
   );

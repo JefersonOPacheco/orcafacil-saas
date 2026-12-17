@@ -168,11 +168,12 @@ const KITS: { name: string; description: string; service: string; rules: Rule[] 
 
 export async function applyDrywallTemplate(tx: Tx | typeof db, companyId: string) {
   const matIds: Record<string, string> = {};
-  for (const m of MATERIALS) {
+  for (const [i, m] of MATERIALS.entries()) {
     const [r] = await tx
       .insert(schema.materials)
       .values({
         companyId,
+        sku: `MAT-${String(i + 1).padStart(4, "0")}`,
         name: m.name,
         category: m.category,
         baseUnit: m.baseUnit,

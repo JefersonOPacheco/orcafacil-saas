@@ -14,7 +14,7 @@ export async function loadEditorData(ctx: CompanyCtx) {
   ]);
   return {
     services: services.map((s) => ({ id: s.id, name: s.name, unit: s.unit, priceCents: s.priceCents, active: s.active })),
-    materials: materials.map((m) => ({ id: m.id, name: m.name, category: m.category, packageLabel: m.packageLabel, priceCents: m.priceCents, active: m.active })),
+    materials: materials.map((m) => ({ id: m.id, sku: m.sku, name: m.name, category: m.category, packageLabel: m.packageLabel, priceCents: m.priceCents, active: m.active })),
     // Kits com material desativado continuam funcionando, mas só com os materiais ativos.
     kits: kits.map((k) => ({ id: k.id, name: k.name, description: k.description, serviceId: k.serviceId, rules: k.rules.filter((r) => r.materialActive) })),
     members: members.map((m) => ({ id: m.id, name: m.name })),

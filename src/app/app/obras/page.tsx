@@ -3,6 +3,7 @@ import { requireCompany } from "@/server/auth";
 import { listProjects } from "@/server/clients-projects";
 import { Badge, Card, Empty, PageHeader, cn, formatDate } from "@/components/ui";
 import { PROJECT_STATUS } from "@/lib/budget-status";
+import { ExportButtons } from "@/components/export-buttons";
 
 export const metadata = { title: "Obras" };
 
@@ -12,9 +13,9 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   const rows = await listProjects(ctx, status === "all" ? undefined : status);
   return (
     <>
-      <PageHeader title="Obras" subtitle="Cada proposta aceita pelo cliente vira uma obra com etapas." />
+      <PageHeader title="Obras" subtitle="Cada proposta aceita pelo cliente vira uma obra com etapas." actions={ctx.role !== "COLLABORATOR" ? <ExportButtons kind="obras" /> : undefined} />
       <div className="mb-4 flex gap-2">
-        {[["IN_PROGRESS", "Em andamento"], ["DONE", "Concluídas"], ["all", "Todas"]].map(([v, l]) => (
+        {[["IN_PROGRESS", "Em andamento"], ["DONE", "Concluídas"], ["CANCELLED", "Canceladas"], ["all", "Todas"]].map(([v, l]) => (
           <Link key={v} href={`/app/obras?status=${v}`} className={cn("rounded-full border px-3 py-1 text-sm", v === status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600")}>
             {l}
           </Link>

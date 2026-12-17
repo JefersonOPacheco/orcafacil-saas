@@ -5,7 +5,8 @@ import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { ActionError, companyAction } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
-import { deleteKit, importMaterialsCsv, saveKit, saveMaterial, saveService } from "@/server/catalog";
+import { deleteKit, importMaterialRows, importMaterialsCsv, saveKit, saveMaterial, saveService } from "@/server/catalog";
+import { readXlsx } from "@/server/spreadsheet";
 import { cleanupOrphanAssets, storeImage } from "@/server/settings";
 import { parseMoneyToCents, parseDecimal } from "@/lib/calc";
 
@@ -40,6 +41,7 @@ export async function saveMaterialAction(_: unknown, fd: FormData): Promise<Acti
     const ctx = await companyAction([...OWNER]);
     await saveMaterial(ctx, {
       id: fd.get("id") || undefined,
+      sku: String(fd.get("sku") ?? "").trim() || undefined,
       name: fd.get("name"),
       category: fd.get("category") || "Geral",
       baseUnit: fd.get("baseUnit"),
@@ -56,8 +58,21 @@ export async function importMaterialsAction(_: unknown, fd: FormData): Promise<A
   return run(async () => {
     const ctx = await companyAction([...OWNER]);
     const file = fd.get("file");
-    if (!(file instanceof File) || !file.size) throw new ActionError("Escolha um arquivo CSV.");
-    const r = await importMaterialsCsv(ctx, await file.text());
+    if (!(file instanceof File) || !file.size) throw new ActionError("Escolha a planilha (Excel ou CSV).");
+    if (file.size > 3 * 1024 * 1024) throw new ActionError("Arquivo muito grande (máx. 3 MB).");
+    const isXlsx = /\.xlsx$/i.test(file.name) || file.type.includes("spreadsheetml");
+    let r;
+    if (isXlsx) {
+      let rows: string[][];
+      try {
+        rows = await readXlsx(Buffer.from(await file.arrayBuffer()));
+      } catch {
+        throw new ActionError("Não consegui ler o arquivo Excel. Salve como .xlsx e tente de novo.");
+      }
+      r = await importMaterialRows(ctx, rows);
+    } else {
+      r = await importMaterialsCsv(ctx, await file.text());
+    }
     revalidatePath("/app/catalogo/materiais");
     return r;
   });

@@ -3,6 +3,7 @@ import { requireCompany } from "@/server/auth";
 import { getStats, listBudgets } from "@/server/budgets";
 import { Card, Empty, PageHeader, cn } from "@/components/ui";
 import { BudgetTable } from "@/components/budget-table";
+import { ExportButtons } from "@/components/export-buttons";
 
 export const metadata = { title: "Orçamentos" };
 
@@ -38,9 +39,12 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
       <PageHeader
         title="Orçamentos"
         actions={
-          <Link href="/app/orcamentos/novo" className="btn-primary">
-            + Novo orçamento
-          </Link>
+          <>
+            <ExportButtons kind="orcamentos" />
+            <Link href="/app/orcamentos/novo" className="btn-primary">
+              + Novo orçamento
+            </Link>
+          </>
         }
       />
       <div className="mb-4 flex flex-wrap gap-2">

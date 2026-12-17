@@ -121,7 +121,8 @@ export async function getProject(ctx: CompanyCtx, id: string) {
   const [budget] = row.budgetId
     ? await db.select({ id: schema.budgets.id, number: schema.budgets.number, totalCents: schema.budgets.totalCents }).from(schema.budgets).where(eq(schema.budgets.id, row.budgetId))
     : [];
-  return { ...row, client, stages, budget: budget ?? null };
+  const [canceller] = row.cancelledById ? await db.select({ name: schema.users.name }).from(schema.users).where(eq(schema.users.id, row.cancelledById)) : [];
+  return { ...row, client, stages, budget: budget ?? null, cancelledByName: canceller?.name ?? null };
 }
 
 const canManageProjects = (ctx: CompanyCtx) => ctx.role !== "COLLABORATOR";
@@ -148,13 +149,23 @@ const projectUpdateSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
   notes: z.string().trim().max(3000).default(""),
+  cancelReason: z.string().trim().max(1000).optional(),
   stages: z.array(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(100), description: z.string().trim().max(300).default(""), done: z.boolean().default(false) })).max(60),
 });
 
 export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
   if (!canManageProjects(ctx)) throw new ActionError("Somente gestores editam obras.");
-  await assertProject(ctx, id);
+  const current = await assertProject(ctx, id);
   const input = projectUpdateSchema.parse(raw);
+  // Cancelar exige justificativa; reativar limpa o cancelamento (a justificativa antiga fica na auditoria).
+  let cancel: { cancelReason: string | null; cancelledAt: Date | null; cancelledById: string | null } | Record<string, never> = {};
+  if (input.status === "CANCELLED" && current.status !== "CANCELLED") {
+    const reason = (input.cancelReason ?? "").trim();
+    if (reason.length < 10) throw new ActionError("Para cancelar a obra, escreva a justificativa (pelo menos 10 caracteres).");
+    cancel = { cancelReason: reason, cancelledAt: new Date(), cancelledById: ctx.userId };
+  } else if (input.status !== "CANCELLED" && current.status === "CANCELLED") {
+    cancel = { cancelReason: null, cancelledAt: null, cancelledById: null };
+  }
   if (input.responsibleId) {
     const [m] = await db
       .select({ id: schema.memberships.id })
@@ -163,8 +174,11 @@ export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
     if (!m) throw new ActionError("Responsável inválido.");
   }
   await db.transaction(async (tx) => {
-    const { stages, ...data } = input;
-    await tx.update(p).set({ ...data, updatedAt: new Date() }).where(and(eq(p.id, id), eq(p.companyId, ctx.companyId)));
+    const { stages, cancelReason: _c, ...data } = input;
+    await tx
+      .update(p)
+      .set({ ...data, ...cancel, updatedAt: new Date() })
+      .where(and(eq(p.id, id), eq(p.companyId, ctx.companyId)));
     const current = await tx.select().from(schema.projectStages).where(eq(schema.projectStages.projectId, id));
     await tx.delete(schema.projectStages).where(and(eq(schema.projectStages.projectId, id), eq(schema.projectStages.companyId, ctx.companyId)));
     if (stages.length) {
@@ -184,7 +198,13 @@ export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
       );
     }
   });
-  await audit(ctx, "project.update", "project", id);
+  if (input.status === "CANCELLED" && current.status !== "CANCELLED") {
+    await audit(ctx, "project.cancel", "project", id, { reason: input.cancelReason });
+  } else if (input.status !== "CANCELLED" && current.status === "CANCELLED") {
+    await audit(ctx, "project.reopen", "project", id, { previousReason: current.cancelReason });
+  } else {
+    await audit(ctx, "project.update", "project", id);
+  }
 }
 
 export async function listMembers(companyId: string) {
