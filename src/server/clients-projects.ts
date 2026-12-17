@@ -1,0 +1,197 @@
+import "server-only";
+import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { ActionError, type CompanyCtx } from "./auth";
+import { audit } from "./audit";
+import { budgetScope } from "./budgets";
+
+/* ------------------------------- clientes ------------------------------- */
+
+export async function listClients(ctx: CompanyCtx, q = "", limit = 50) {
+  const conds = [eq(schema.clients.companyId, ctx.companyId)];
+  if (q.trim()) {
+    const like = `%${q.trim().replace(/[%_\\]/g, (m) => "\\" + m)}%`;
+    conds.push(or(ilike(schema.clients.name, like), ilike(schema.clients.email, like), ilike(schema.clients.phone, like), ilike(schema.clients.document, like))!);
+  }
+  return db
+    .select({
+      id: schema.clients.id,
+      name: schema.clients.name,
+      email: schema.clients.email,
+      phone: schema.clients.phone,
+      document: schema.clients.document,
+      address: schema.clients.address,
+      createdAt: schema.clients.createdAt,
+      budgets: sql<number>`(select count(*) from budgets where budgets.client_id = "clients"."id")::int`,
+    })
+    .from(schema.clients)
+    .where(and(...conds))
+    .orderBy(asc(schema.clients.name))
+    .limit(limit);
+}
+
+export async function getClient(ctx: CompanyCtx, id: string) {
+  if (!z.string().uuid().safeParse(id).success) return null;
+  const [c] = await db.select().from(schema.clients).where(and(eq(schema.clients.id, id), eq(schema.clients.companyId, ctx.companyId)));
+  return c ?? null;
+}
+
+const clientSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: z.string().trim().min(2, "Informe o nome").max(120),
+  email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
+  phone: z.string().trim().max(30).default(""),
+  document: z.string().trim().max(20).default(""),
+  notes: z.string().trim().max(2000).default(""),
+  address: z
+    .object({
+      zip: z.string().trim().max(12).optional(),
+      street: z.string().trim().max(160).optional(),
+      number: z.string().trim().max(20).optional(),
+      complement: z.string().trim().max(80).optional(),
+      district: z.string().trim().max(80).optional(),
+      city: z.string().trim().max(80).optional(),
+      state: z.string().trim().max(2).optional(),
+    })
+    .default({}),
+});
+
+export async function saveClient(ctx: CompanyCtx, raw: unknown) {
+  const { id, ...data } = clientSchema.parse(raw);
+  if (id) {
+    const r = await db
+      .update(schema.clients)
+      .set({ ...data, updatedAt: new Date() })
+      .where(and(eq(schema.clients.id, id), eq(schema.clients.companyId, ctx.companyId)))
+      .returning({ id: schema.clients.id });
+    if (!r.length) throw new ActionError("Cliente não encontrado.");
+    await audit(ctx, "client.update", "client", id);
+    return { id };
+  }
+  const [r] = await db.insert(schema.clients).values({ ...data, companyId: ctx.companyId }).returning({ id: schema.clients.id });
+  await audit(ctx, "client.create", "client", r.id);
+  return r;
+}
+
+/* -------------------------------- obras -------------------------------- */
+
+const p = schema.projects;
+
+/** Colaborador vê obras em que é responsável ou que vieram de orçamentos dele. */
+async function projectScope(ctx: CompanyCtx) {
+  const company = eq(p.companyId, ctx.companyId);
+  if (ctx.role === "OWNER") return company;
+  const visibleBudgets = db.select({ id: schema.budgets.id }).from(schema.budgets).where(await budgetScope(ctx));
+  return and(company, or(eq(p.responsibleId, ctx.userId), inArray(p.budgetId, visibleBudgets)))!;
+}
+
+export async function listProjects(ctx: CompanyCtx, status?: string) {
+  const conds = [await projectScope(ctx)];
+  if (status && ["IN_PROGRESS", "DONE", "CANCELLED"].includes(status)) conds.push(eq(p.status, status as "IN_PROGRESS"));
+  return db
+    .select({
+      id: p.id,
+      name: p.name,
+      status: p.status,
+      startDate: p.startDate,
+      endDate: p.endDate,
+      createdAt: p.createdAt,
+      clientName: schema.clients.name,
+      responsibleName: schema.users.name,
+      total: sql<number>`(select count(*) from project_stages s where s.project_id = "projects"."id")::int`,
+      done: sql<number>`(select count(*) from project_stages s where s.project_id = "projects"."id" and s.done)::int`,
+    })
+    .from(p)
+    .innerJoin(schema.clients, eq(schema.clients.id, p.clientId))
+    .leftJoin(schema.users, eq(schema.users.id, p.responsibleId))
+    .where(and(...conds))
+    .orderBy(desc(p.createdAt));
+}
+
+export async function getProject(ctx: CompanyCtx, id: string) {
+  if (!z.string().uuid().safeParse(id).success) return null;
+  const [row] = await db
+    .select()
+    .from(p)
+    .where(and(await projectScope(ctx), eq(p.id, id)));
+  if (!row) return null;
+  const [client] = await db.select().from(schema.clients).where(eq(schema.clients.id, row.clientId));
+  const stages = await db.select().from(schema.projectStages).where(eq(schema.projectStages.projectId, id)).orderBy(asc(schema.projectStages.sortOrder));
+  const [budget] = row.budgetId
+    ? await db.select({ id: schema.budgets.id, number: schema.budgets.number, totalCents: schema.budgets.totalCents }).from(schema.budgets).where(eq(schema.budgets.id, row.budgetId))
+    : [];
+  return { ...row, client, stages, budget: budget ?? null };
+}
+
+const canManageProjects = (ctx: CompanyCtx) => ctx.role !== "COLLABORATOR";
+
+async function assertProject(ctx: CompanyCtx, id: string) {
+  const proj = await getProject(ctx, id);
+  if (!proj) throw new ActionError("Obra não encontrada.");
+  return proj;
+}
+
+export async function toggleStage(ctx: CompanyCtx, projectId: string, stageId: string, done: boolean) {
+  const proj = await assertProject(ctx, projectId);
+  if (!canManageProjects(ctx) && proj.responsibleId !== ctx.userId) throw new ActionError("Sem permissão para atualizar esta obra.");
+  await db
+    .update(schema.projectStages)
+    .set({ done, doneAt: done ? new Date() : null })
+    .where(and(eq(schema.projectStages.id, stageId), eq(schema.projectStages.projectId, projectId), eq(schema.projectStages.companyId, ctx.companyId)));
+}
+
+const projectUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  status: z.enum(["IN_PROGRESS", "DONE", "CANCELLED"]),
+  responsibleId: z.string().uuid().nullable(),
+  startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
+  endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
+  notes: z.string().trim().max(3000).default(""),
+  stages: z.array(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(100), description: z.string().trim().max(300).default(""), done: z.boolean().default(false) })).max(60),
+});
+
+export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
+  if (!canManageProjects(ctx)) throw new ActionError("Somente gestores editam obras.");
+  await assertProject(ctx, id);
+  const input = projectUpdateSchema.parse(raw);
+  if (input.responsibleId) {
+    const [m] = await db
+      .select({ id: schema.memberships.id })
+      .from(schema.memberships)
+      .where(and(eq(schema.memberships.companyId, ctx.companyId), eq(schema.memberships.userId, input.responsibleId)));
+    if (!m) throw new ActionError("Responsável inválido.");
+  }
+  await db.transaction(async (tx) => {
+    const { stages, ...data } = input;
+    await tx.update(p).set({ ...data, updatedAt: new Date() }).where(and(eq(p.id, id), eq(p.companyId, ctx.companyId)));
+    const current = await tx.select().from(schema.projectStages).where(eq(schema.projectStages.projectId, id));
+    await tx.delete(schema.projectStages).where(and(eq(schema.projectStages.projectId, id), eq(schema.projectStages.companyId, ctx.companyId)));
+    if (stages.length) {
+      await tx.insert(schema.projectStages).values(
+        stages.map((s, i) => {
+          const prev = current.find((c) => c.id === s.id);
+          return {
+            companyId: ctx.companyId,
+            projectId: id,
+            name: s.name,
+            description: s.description,
+            sortOrder: i,
+            done: s.done,
+            doneAt: s.done ? (prev?.doneAt ?? new Date()) : null,
+          };
+        }),
+      );
+    }
+  });
+  await audit(ctx, "project.update", "project", id);
+}
+
+export async function listMembers(companyId: string) {
+  return db
+    .select({ id: schema.users.id, name: schema.users.name, role: schema.memberships.role })
+    .from(schema.memberships)
+    .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
+    .where(and(eq(schema.memberships.companyId, companyId), eq(schema.memberships.active, true), eq(schema.users.active, true)))
+    .orderBy(asc(schema.users.name));
+}

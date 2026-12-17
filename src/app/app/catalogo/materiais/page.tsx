@@ -1,0 +1,131 @@
+import { requireCompany } from "@/server/auth";
+import { listMaterials } from "@/server/catalog";
+import { Badge, Card, PageHeader } from "@/components/ui";
+import { ActionForm, SubmitButton } from "@/components/forms";
+import { importMaterialsAction, saveMaterialAction } from "@/actions/catalog";
+import { centsToInput, formatMoney, formatNumber, unitShort, UNIT_LABELS } from "@/lib/calc";
+import { CatalogTabs } from "../tabs";
+
+export const metadata = { title: "Materiais" };
+
+type M = Awaited<ReturnType<typeof listMaterials>>[number];
+
+function MaterialFields({ m, categories }: { m?: M; categories: string[] }) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-12">
+      {m && <input type="hidden" name="id" value={m.id} />}
+      <label className="block sm:col-span-5">
+        <span className="label">Nome *</span>
+        <input name="name" required defaultValue={m?.name} className="input" />
+      </label>
+      <label className="block sm:col-span-3">
+        <span className="label">Categoria</span>
+        <input name="category" defaultValue={m?.category ?? "Geral"} list="mat-categories" className="input" />
+      </label>
+      <label className="block sm:col-span-2">
+        <span className="label">Preço (R$) *</span>
+        <input name="price" required inputMode="decimal" defaultValue={m ? centsToInput(m.priceCents) : ""} className="input" />
+      </label>
+      <label className="flex items-end gap-2 pb-2 text-sm sm:col-span-2">
+        <input type="checkbox" name="active" defaultChecked={m?.active ?? true} className="h-4 w-4" /> Ativo
+      </label>
+      <label className="block sm:col-span-4">
+        <span className="label">Embalagem (como aparece na proposta)</span>
+        <input name="packageLabel" required defaultValue={m?.packageLabel ?? "Unidade"} placeholder="Ex.: Caixa c/ 1000" className="input" />
+      </label>
+      <label className="block sm:col-span-3">
+        <span className="label">Quantidade na embalagem</span>
+        <input name="packageSize" required inputMode="decimal" defaultValue={m ? String(m.packageSize).replace(".", ",") : "1"} className="input" />
+      </label>
+      <label className="block sm:col-span-3">
+        <span className="label">Unidade dessa quantidade</span>
+        <select name="baseUnit" defaultValue={m?.baseUnit ?? "un"} className="input">
+          {Object.entries(UNIT_LABELS).map(([k, v]) => (
+            <option key={k} value={k}>
+              {v.short} — {v.long}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex items-end sm:col-span-2">
+        <SubmitButton className="btn-primary w-full">Salvar</SubmitButton>
+      </div>
+      <datalist id="mat-categories">
+        {categories.map((c) => (
+          <option key={c} value={c} />
+        ))}
+      </datalist>
+    </div>
+  );
+}
+
+export default async function MaterialsPage() {
+  const ctx = await requireCompany(["OWNER"]);
+  const materials = await listMaterials(ctx.companyId);
+  const categories = [...new Set(materials.map((m) => m.category))];
+  return (
+    <>
+      <PageHeader title="Serviços e materiais" subtitle="Preço por embalagem de compra. Os kits convertem o consumo por m² em embalagens." />
+      <CatalogTabs current="materiais" />
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="Novo material" className="lg:col-span-2">
+          <ActionForm action={saveMaterialAction} success="Material cadastrado." resetOnSuccess>
+            <MaterialFields categories={categories} />
+          </ActionForm>
+        </Card>
+        <Card title="Planilha">
+          <p className="text-sm text-slate-600">Atualize preços em massa: baixe a planilha, edite no Excel e importe. Materiais com o mesmo nome são atualizados.</p>
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- download de arquivo, não é página */}
+          <a href="/api/materiais" download className="btn-secondary btn-sm mt-3">
+            Baixar planilha (CSV)
+          </a>
+          <ActionForm
+            action={importMaterialsAction}
+            className="mt-4 space-y-2"
+            resultText="{created} criados, {updated} atualizados. {errors}"
+          >
+            <input type="file" name="file" accept=".csv,text/csv" className="block w-full text-xs" required />
+            <SubmitButton className="btn-secondary btn-sm" pendingText="Importando...">
+              Importar CSV
+            </SubmitButton>
+          </ActionForm>
+        </Card>
+      </div>
+
+      <Card title={`${materials.length} materiais`} className="mt-6" padded={false}>
+        {categories.map((cat) => (
+          <div key={cat}>
+            <div className="bg-slate-50 px-5 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{cat}</div>
+            <ul className="divide-y divide-slate-100">
+              {materials
+                .filter((m) => m.category === cat)
+                .map((m) => (
+                  <li key={m.id}>
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-3 hover:bg-slate-50">
+                        <span>
+                          <span className="font-medium">{m.name}</span> {!m.active && <Badge>Inativo</Badge>}
+                          <span className="block text-xs text-slate-500">
+                            {m.packageLabel} · {formatNumber(m.packageSize)} {unitShort(m.baseUnit)}
+                          </span>
+                        </span>
+                        <span className="text-right">
+                          <span className="block font-medium tabular-nums">{formatMoney(m.priceCents)}</span>
+                          <span className="text-xs text-brand group-open:hidden">Editar</span>
+                        </span>
+                      </summary>
+                      <div className="border-t border-slate-100 bg-slate-50/50 px-5 py-4">
+                        <ActionForm action={saveMaterialAction} success="Material atualizado.">
+                          <MaterialFields m={m} categories={categories} />
+                        </ActionForm>
+                      </div>
+                    </details>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </Card>
+    </>
+  );
+}

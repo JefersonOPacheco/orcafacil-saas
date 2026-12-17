@@ -1,0 +1,120 @@
+import "server-only";
+import { desc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import { db, schema } from "@/db";
+import { ActionError, destroyAllSessionsOf, hashPassword } from "./auth";
+import { audit } from "./audit";
+import { tempPassword } from "./crypto";
+import { applyDrywallTemplate } from "./templates";
+
+/** Endereços que não podem virar nome de empresa (colidem com páginas do sistema). */
+export const RESERVED_SLUGS = new Set([
+  "app", "api", "login", "logout", "sair", "entrar", "plataforma", "p", "proposta", "trocar-senha", "admin", "static",
+  "_next", "favicon.ico", "robots.txt", "sitemap.xml", "assets", "public", "www", "suporte", "ajuda", "termos", "privacidade",
+]);
+
+export const slugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3, "Use pelo menos 3 caracteres")
+  .max(40)
+  .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Use só letras minúsculas, números e hífen")
+  .refine((s) => !RESERVED_SLUGS.has(s), "Este endereço é reservado");
+
+export function slugify(name: string) {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+export async function listCompanies() {
+  return db
+    .select({
+      id: schema.companies.id,
+      slug: schema.companies.slug,
+      name: schema.companies.name,
+      status: schema.companies.status,
+      createdAt: schema.companies.createdAt,
+      users: sql<number>`(select count(*) from memberships m where m.company_id = "companies"."id" and m.active)::int`,
+      budgets: sql<number>`(select count(*) from budgets b where b.company_id = "companies"."id")::int`,
+      lastBudget: sql<Date | null>`(select max(created_at) from budgets b where b.company_id = "companies"."id")`,
+      owner: sql<string | null>`(select u.email from memberships m join users u on u.id = m.user_id where m.company_id = "companies"."id" and m.role = 'OWNER' order by m.created_at limit 1)`,
+    })
+    .from(schema.companies)
+    .orderBy(desc(schema.companies.createdAt));
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(2, "Informe o nome da empresa").max(80),
+  slug: slugSchema,
+  ownerName: z.string().trim().min(2, "Informe o nome do responsável").max(100),
+  ownerEmail: z.string().trim().toLowerCase().email("E-mail inválido").max(120),
+  template: z.enum(["drywall", "vazio"]).default("drywall"),
+});
+
+export async function createCompany(actor: { userId: string }, raw: unknown) {
+  const input = createSchema.parse(raw);
+  const [slugTaken] = await db.select({ id: schema.companies.id }).from(schema.companies).where(eq(schema.companies.slug, input.slug));
+  if (slugTaken) throw new ActionError("Este endereço já está em uso.");
+  const [existingUser] = await db.select().from(schema.users).where(sql`lower(${schema.users.email}) = ${input.ownerEmail}`);
+  const password = existingUser ? null : tempPassword();
+
+  const companyId = await db.transaction(async (tx) => {
+    const [c] = await tx.insert(schema.companies).values({ name: input.name, slug: input.slug }).returning({ id: schema.companies.id });
+    await tx.insert(schema.companySettings).values({
+      companyId: c.id,
+      content: { seo: { title: input.name } },
+    });
+    let userId = existingUser?.id;
+    if (!userId) {
+      const [u] = await tx
+        .insert(schema.users)
+        .values({ email: input.ownerEmail, name: input.ownerName, passwordHash: await hashPassword(password!), mustChangePassword: true })
+        .returning({ id: schema.users.id });
+      userId = u.id;
+    }
+    await tx.insert(schema.memberships).values({ userId, companyId: c.id, role: "OWNER" });
+    if (input.template === "drywall") await applyDrywallTemplate(tx, c.id);
+    return c.id;
+  });
+  await audit({ userId: actor.userId, companyId }, "platform.company.create", "company", companyId, { slug: input.slug });
+  return { companyId, password, existingUser: !!existingUser };
+}
+
+const updateSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  slug: slugSchema,
+  status: z.enum(["ACTIVE", "SUSPENDED"]),
+});
+
+export async function updateCompany(actor: { userId: string }, id: string, raw: unknown) {
+  const input = updateSchema.parse(raw);
+  const [taken] = await db.select({ id: schema.companies.id }).from(schema.companies).where(eq(schema.companies.slug, input.slug));
+  if (taken && taken.id !== id) throw new ActionError("Este endereço já está em uso.");
+  const r = await db.update(schema.companies).set({ ...input, updatedAt: new Date() }).where(eq(schema.companies.id, id)).returning({ id: schema.companies.id });
+  if (!r.length) throw new ActionError("Empresa não encontrada.");
+  if (input.status === "SUSPENDED") {
+    await db.execute(sql`delete from sessions where company_id = ${id}`);
+  }
+  await audit({ userId: actor.userId, companyId: id }, "platform.company.update", "company", id, input);
+}
+
+export async function resetOwnerPassword(actor: { userId: string }, companyId: string) {
+  const [owner] = await db
+    .select({ userId: schema.memberships.userId })
+    .from(schema.memberships)
+    .where(sql`${schema.memberships.companyId} = ${companyId} and ${schema.memberships.role} = 'OWNER'`)
+    .orderBy(schema.memberships.createdAt)
+    .limit(1);
+  if (!owner) throw new ActionError("Empresa sem administrador.");
+  const password = tempPassword();
+  await db.update(schema.users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(schema.users.id, owner.userId));
+  await destroyAllSessionsOf(owner.userId);
+  await audit({ userId: actor.userId, companyId }, "platform.owner.reset_password", "user", owner.userId);
+  return { password };
+}

@@ -1,0 +1,223 @@
+import { beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ "x-real-ip": "10.0.0.1", "user-agent": "vitest" }),
+  cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }),
+}));
+
+import { eq } from "drizzle-orm";
+import { db, schema } from "@/db";
+import { resetDb } from "./support/db";
+import type { CompanyCtx } from "@/server/auth";
+import { createCompany } from "@/server/platform";
+import { createMember } from "@/server/team";
+import {
+  approveBudget, createPublicRequest, declineBudget, duplicateBudget, getBudget, getPublicBudget, getStats, listBudgets,
+  rejectBudget, reopenBudget, saveBudget, sendBudget, signBudget, submitForApproval,
+} from "@/server/budgets";
+import { listKits, listMaterials, listServices } from "@/server/catalog";
+import { expandKit } from "@/lib/calc";
+import { getProject, listClients, listProjects } from "@/server/clients-projects";
+import { listCompanies } from "@/server/platform";
+import { listTeam } from "@/server/team";
+
+const SIG = "data:image/png;base64,iVBORw0KGgo=";
+let A: { owner: CompanyCtx; manager: CompanyCtx; collab: CompanyCtx; other: CompanyCtx };
+let B: { owner: CompanyCtx };
+
+function ctxOf(companyId: string, slug: string, userId: string, role: CompanyCtx["role"], name: string = role): CompanyCtx {
+  return {
+    user: { id: userId, name, email: `${role}@x.com`, isPlatformAdmin: false, mustChangePassword: false },
+    userId, companyId, companySlug: slug, companyName: slug, role,
+  };
+}
+
+async function ownerCtx(companyId: string, slug: string) {
+  const [m] = await db.select().from(schema.memberships).where(eq(schema.memberships.companyId, companyId));
+  return ctxOf(companyId, slug, m.userId, "OWNER");
+}
+
+beforeAll(async () => {
+  await resetDb();
+  const [admin] = await db.insert(schema.users).values({ email: "root@x.com", name: "Root", passwordHash: "x", isPlatformAdmin: true }).returning();
+  const a = await createCompany({ userId: admin.id }, { name: "Empresa A", slug: "empresa-a", ownerName: "Dono A", ownerEmail: "dono@a.com" });
+  const b = await createCompany({ userId: admin.id }, { name: "Empresa B", slug: "empresa-b", ownerName: "Dono B", ownerEmail: "dono@b.com" });
+  expect(a.password).toBeTruthy();
+  const ownerA = await ownerCtx(a.companyId, "empresa-a");
+  const mgr = await createMember(ownerA, { name: "Gestor", email: "gestor@a.com", role: "MANAGER" });
+  const col = await createMember(ownerA, { name: "Colab", email: "colab@a.com", role: "COLLABORATOR", managerUserId: mgr.userId });
+  const other = await createMember(ownerA, { name: "Outro", email: "outro@a.com", role: "COLLABORATOR" });
+  A = {
+    owner: ownerA,
+    manager: ctxOf(a.companyId, "empresa-a", mgr.userId, "MANAGER", "Gestor"),
+    collab: ctxOf(a.companyId, "empresa-a", col.userId, "COLLABORATOR", "Colab"),
+    other: ctxOf(a.companyId, "empresa-a", other.userId, "COLLABORATOR", "Outro"),
+  };
+  B = { owner: await ownerCtx(b.companyId, "empresa-b") };
+});
+
+async function draftFor(ctx: CompanyCtx, area = 40) {
+  const services = await listServices(ctx.companyId);
+  const svc = services.find((s) => s.name.startsWith("Parede"))!;
+  const kits = await listKits(ctx.companyId);
+  const kit = kits.find((k) => k.name.startsWith("Parede simples"))!;
+  const items = expandKit(area, kit.rules);
+  return saveBudget(ctx, {
+    newClient: { name: "Cliente Teste", email: "cli@teste.com", phone: "11999990000" },
+    serviceId: svc.id,
+    quantity: area,
+    items,
+    discountPercent: 5,
+  });
+}
+
+describe("catálogo inicial", () => {
+  it("cria serviços, materiais e kits com quantidades proporcionais à área", async () => {
+    const kits = await listKits(A.owner.companyId);
+    expect(kits.length).toBe(5);
+    const kit = kits.find((k) => k.name.startsWith("Parede simples"))!;
+    const placas = expandKit(40, kit.rules).find((i) => i.name.startsWith("Placa"))!;
+    expect(placas.quantity).toBe(41); // 40 m² × 2 faces × 1,10 ÷ 2,16
+    const placas100 = expandKit(100, kit.rules).find((i) => i.name.startsWith("Placa"))!;
+    expect(placas100.quantity).toBe(102);
+  });
+});
+
+describe("fluxo do orçamento", () => {
+  it("colaborador cria, envia para aprovação, gestor devolve, colaborador corrige, gestor aprova e envia, cliente assina", async () => {
+    const { id } = await draftFor(A.collab);
+    const b1 = await getBudget(A.collab, id);
+    expect(b1!.status).toBe("DRAFT");
+    expect(b1!.totalCents).toBeGreaterThan(0);
+    expect(b1!.number).toBe(1);
+
+    // colaborador não pode enviar direto ao cliente
+    await expect(sendBudget(A.collab, id)).rejects.toThrow(/gestores/);
+
+    await submitForApproval(A.collab, id);
+    // colaborador não aprova
+    await expect(approveBudget(A.collab, id)).rejects.toThrow();
+    await rejectBudget(A.manager, id, "Ajustar desconto");
+    expect((await getBudget(A.collab, id))!.status).toBe("REJECTED");
+
+    const services = await listServices(A.owner.companyId);
+    const svc = services.find((s) => s.name.startsWith("Parede"))!;
+    await saveBudget(A.collab, { id, clientId: b1!.clientId, serviceId: svc.id, quantity: 40, items: b1!.items, discountPercent: 0 });
+    await submitForApproval(A.collab, id);
+    await approveBudget(A.manager, id);
+    const { token } = await sendBudget(A.manager, id);
+
+    const pub = await getPublicBudget(token);
+    expect(pub!.budget.status).toBe("SENT");
+    expect(await getPublicBudget(token + "x")).toBeNull();
+
+    await signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1.2.3.4", userAgent: "x" });
+    const done = await getBudget(A.manager, id);
+    expect(done!.status).toBe("ACCEPTED");
+    expect(done!.clientSignedAt).toBeTruthy();
+    // virou obra com as etapas do serviço
+    const project = await getProject(A.manager, done!.projectId!);
+    expect(project!.stages.length).toBe(7);
+    // não pode assinar duas vezes
+    await expect(signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1", userAgent: "x" })).rejects.toThrow();
+  });
+
+  it("colaborador não ultrapassa o desconto máximo", async () => {
+    const services = await listServices(A.owner.companyId);
+    await expect(
+      saveBudget(A.collab, { newClient: { name: "X Y" }, serviceId: services[0].id, quantity: 10, items: [], discountPercent: 30 }),
+    ).rejects.toThrow(/Desconto máximo/);
+  });
+
+  it("preço vem do catálogo, não do navegador", async () => {
+    const services = await listServices(A.owner.companyId);
+    const mats = await listMaterials(A.owner.companyId);
+    const { id } = await saveBudget(A.collab, {
+      newClient: { name: "Malicioso" },
+      serviceId: services[0].id,
+      quantity: 10,
+      items: [{ materialId: mats[0].id, name: "barato", unitLabel: "x", quantity: 10, unitPriceCents: 1 }],
+    });
+    const b = await getBudget(A.collab, id);
+    expect(b!.items[0].unitPriceCents).toBe(mats[0].priceCents);
+    expect(b!.unitPriceCents).toBe(services[0].priceCents);
+  });
+
+  it("reabrir invalida o link e mudanças após envio bloqueiam a assinatura", async () => {
+    const { id } = await draftFor(A.manager, 20);
+    const { token } = await sendBudget(A.manager, id);
+    await reopenBudget(A.manager, id);
+    expect(await getPublicBudget(token)).toBeNull();
+    const { token: t2 } = await sendBudget(A.manager, id);
+    await declineBudget(t2, "Achei caro");
+    expect((await getBudget(A.manager, id))!.status).toBe("DECLINED");
+    const copy = await duplicateBudget(A.manager, id);
+    expect((await getBudget(A.manager, copy.id))!.status).toBe("DRAFT");
+  });
+});
+
+describe("visibilidade e isolamento", () => {
+  it("colaborador vê só os seus; gestor vê a equipe; outro colaborador não vê", async () => {
+    const { id } = await draftFor(A.collab, 15);
+    expect(await getBudget(A.other, id)).toBeNull();
+    expect(await getBudget(A.manager, id)).not.toBeNull();
+    expect(await getBudget(A.owner, id)).not.toBeNull();
+    const otherList = await listBudgets(A.other);
+    expect(otherList.rows.length).toBe(0);
+    await expect(submitForApproval(A.other, id)).rejects.toThrow(/não encontrado/);
+  });
+
+  it("empresa B não enxerga nada da empresa A", async () => {
+    const list = await listBudgets(A.owner);
+    expect(list.rows.length).toBeGreaterThan(0);
+    for (const r of list.rows) expect(await getBudget(B.owner, r.id)).toBeNull();
+    expect((await listBudgets(B.owner)).rows.length).toBe(0);
+    expect((await listProjects(B.owner)).length).toBe(0);
+    // não consegue usar serviço/material/cliente de outra empresa
+    const servicesA = await listServices(A.owner.companyId);
+    await expect(saveBudget(B.owner, { newClient: { name: "Z Z" }, serviceId: servicesA[0].id, quantity: 1 })).rejects.toThrow(/Serviço inválido/);
+    const budgetA = list.rows[0];
+    const full = await getBudget(A.owner, budgetA.id);
+    const servicesB = await listServices(B.owner.companyId);
+    await expect(saveBudget(B.owner, { clientId: full!.clientId, serviceId: servicesB[0].id, quantity: 1 })).rejects.toThrow(/Cliente inválido/);
+    await expect(approveBudget(B.owner, budgetA.id)).rejects.toThrow(/não encontrado/);
+  });
+
+  it("numeração é independente por empresa", async () => {
+    const services = await listServices(B.owner.companyId);
+    const { id } = await saveBudget(B.owner, { newClient: { name: "Cliente B" }, serviceId: services[0].id, quantity: 5 });
+    expect((await getBudget(B.owner, id))!.number).toBe(1);
+  });
+});
+
+describe("pedido pelo site e números do painel", () => {
+  it("pedido do site aparece para o gestor e conta nas estatísticas", async () => {
+    const services = await listServices(A.owner.companyId);
+    await createPublicRequest(A.owner.companyId, { name: "Maria", phone: "(11) 98888-7777", serviceId: services[0].id, unknownQuantity: true, message: "Quero forro na sala" });
+    const mgr = await listBudgets(A.manager, { status: "REQUEST" });
+    expect(mgr.rows.length).toBe(1);
+    expect((await listBudgets(A.collab, { status: "REQUEST" })).rows.length).toBe(0);
+    const stats = await getStats(A.owner);
+    const listed = await listBudgets(A.owner);
+    expect(stats.all.count).toBe(listed.rows.length);
+    expect(stats.won.count).toBe(1);
+    expect(stats.requests).toBe(1);
+    expect(stats.conversion).toBeCloseTo(0.5); // 1 aceito, 1 recusado
+  });
+});
+
+describe("listagens com contagens", () => {
+  it("contagens por subconsulta estão corretas", async () => {
+    const clients = await listClients(A.owner);
+    const total = clients.reduce((s, c) => s + c.budgets, 0);
+    expect(total).toBe((await getStats(A.owner)).all.count);
+    const projects = await listProjects(A.owner);
+    expect(projects[0].total).toBe(7);
+    const companies = await listCompanies();
+    expect(companies.find((c) => c.slug === "empresa-a")!.users).toBe(4);
+    expect(companies.find((c) => c.slug === "empresa-a")!.owner).toBe("dono@a.com");
+    const team = await listTeam(A.owner.companyId);
+    expect(team.find((t) => t.name === "Colab")!.managerName).toBe("Gestor");
+  });
+});
+

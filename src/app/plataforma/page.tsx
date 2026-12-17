@@ -1,0 +1,113 @@
+import Link from "next/link";
+import { listCompanies } from "@/server/platform";
+import { Badge, Card, Empty, PageHeader, Stat, formatDate } from "@/components/ui";
+import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
+import { createCompanyAction, enterCompanyAction } from "@/actions/platform";
+
+export const metadata = { title: "Plataforma" };
+
+export default async function PlatformPage() {
+  const companies = await listCompanies();
+  const active = companies.filter((c) => c.status === "ACTIVE").length;
+  const budgets = companies.reduce((s, c) => s + c.budgets, 0);
+  return (
+    <>
+      <PageHeader title="Empresas clientes" subtitle="Cadastre empresas, acompanhe o uso e dê suporte." />
+      <div className="mb-6 grid grid-cols-3 gap-4">
+        <Stat label="Empresas" value={companies.length} />
+        <Stat label="Ativas" value={active} tone="green" />
+        <Stat label="Orçamentos criados" value={budgets} />
+      </div>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="Empresas" className="lg:col-span-2" padded={false}>
+          {companies.length ? (
+            <div className="overflow-x-auto">
+              <table className="table-base">
+                <thead>
+                  <tr>
+                    <th>Empresa</th>
+                    <th>Admin</th>
+                    <th className="text-right">Usuários</th>
+                    <th className="text-right">Orçamentos</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {companies.map((c) => (
+                    <tr key={c.id}>
+                      <td>
+                        <Link href={`/plataforma/${c.id}`} className="font-medium hover:text-brand">
+                          {c.name}
+                        </Link>{" "}
+                        {c.status === "SUSPENDED" && <Badge tone="red">Suspensa</Badge>}
+                        <div className="text-xs text-slate-500">
+                          /{c.slug} · desde {formatDate(c.createdAt)}
+                        </div>
+                      </td>
+                      <td className="text-slate-600">{c.owner ?? "—"}</td>
+                      <td className="text-right tabular-nums">{c.users}</td>
+                      <td className="text-right tabular-nums">
+                        {c.budgets}
+                        {c.lastBudget && <div className="text-xs text-slate-400">último {formatDate(c.lastBudget)}</div>}
+                      </td>
+                      <td className="text-right">
+                        <div className="flex justify-end gap-2">
+                          <Link href={`/${c.slug}`} target="_blank" className="btn-ghost btn-sm">
+                            Site
+                          </Link>
+                          {c.status === "ACTIVE" && (
+                            <ActionButton action={enterCompanyAction} fields={{ id: c.id }} className="btn-secondary btn-sm">
+                              Entrar
+                            </ActionButton>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <Empty title="Nenhuma empresa ainda" text="Cadastre a primeira empresa ao lado." />
+          )}
+        </Card>
+
+        <Card title="Nova empresa">
+          <ActionForm
+            action={createCompanyAction}
+            className="space-y-3"
+            resetOnSuccess
+            secret={{ field: "password", label: "Empresa criada em /{slug}. Senha temporária do administrador:", fallback: "Empresa criada em /{slug}. O e-mail já tinha conta e foi vinculado como administrador." }}
+          >
+            <label className="block">
+              <span className="label">Nome da empresa</span>
+              <input name="name" required className="input" />
+            </label>
+            <label className="block">
+              <span className="label">Endereço do site</span>
+              <div className="flex items-center gap-1 text-sm text-slate-500">
+                /<input name="slug" className="input" placeholder="gerado a partir do nome" pattern="[a-z0-9]+(-[a-z0-9]+)*" />
+              </div>
+            </label>
+            <label className="block">
+              <span className="label">Nome do responsável</span>
+              <input name="ownerName" required className="input" />
+            </label>
+            <label className="block">
+              <span className="label">E-mail do responsável (login)</span>
+              <input name="ownerEmail" type="email" required className="input" />
+            </label>
+            <label className="block">
+              <span className="label">Catálogo inicial</span>
+              <select name="template" className="input">
+                <option value="drywall">Drywall (serviços, materiais e kits prontos)</option>
+                <option value="vazio">Vazio</option>
+              </select>
+            </label>
+            <SubmitButton className="btn-primary w-full">Criar empresa</SubmitButton>
+          </ActionForm>
+        </Card>
+      </div>
+    </>
+  );
+}

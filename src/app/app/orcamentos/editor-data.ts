@@ -1,0 +1,24 @@
+import "server-only";
+import type { CompanyCtx } from "@/server/auth";
+import { listKits, listMaterials, listServices } from "@/server/catalog";
+import { listMembers } from "@/server/clients-projects";
+import { getSettings } from "@/server/settings";
+
+export async function loadEditorData(ctx: CompanyCtx) {
+  const [services, materials, kits, members, settings] = await Promise.all([
+    listServices(ctx.companyId),
+    listMaterials(ctx.companyId),
+    listKits(ctx.companyId, true),
+    ctx.role === "COLLABORATOR" ? Promise.resolve([]) : listMembers(ctx.companyId),
+    getSettings(ctx.companyId),
+  ]);
+  return {
+    services: services.map((s) => ({ id: s.id, name: s.name, unit: s.unit, priceCents: s.priceCents, active: s.active })),
+    materials: materials.map((m) => ({ id: m.id, name: m.name, category: m.category, packageLabel: m.packageLabel, priceCents: m.priceCents, active: m.active })),
+    // Kits com material desativado continuam funcionando, mas só com os materiais ativos.
+    kits: kits.map((k) => ({ id: k.id, name: k.name, description: k.description, serviceId: k.serviceId, rules: k.rules.filter((r) => r.materialActive) })),
+    members: members.map((m) => ({ id: m.id, name: m.name })),
+    maxDiscount: settings.business.maxDiscountCollaborator,
+    defaultValidity: settings.business.validityDays,
+  };
+}

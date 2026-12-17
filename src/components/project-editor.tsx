@@ -1,0 +1,110 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { updateProjectAction } from "@/actions/projects";
+
+type Stage = { id?: string; name: string; description: string; done: boolean };
+
+export function ProjectEditor({
+  id,
+  initial,
+  members,
+}: {
+  id: string;
+  initial: { name: string; status: string; responsibleId: string | null; startDate: string | null; endDate: string | null; notes: string; stages: Stage[] };
+  members: { id: string; name: string }[];
+}) {
+  const [f, setF] = useState(initial);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
+  const router = useRouter();
+  const setStage = (i: number, patch: Partial<Stage>) => setF({ ...f, stages: f.stages.map((s, j) => (j === i ? { ...s, ...patch } : s)) });
+  const move = (i: number, d: number) => {
+    const s = [...f.stages];
+    const j = i + d;
+    if (j < 0 || j >= s.length) return;
+    [s[i], s[j]] = [s[j], s[i]];
+    setF({ ...f, stages: s });
+  };
+  function save() {
+    start(async () => {
+      const r = await updateProjectAction(id, f);
+      setMsg(r.ok ? { ok: true, text: "Obra atualizada." } : { ok: false, text: r.error });
+      if (r.ok) router.refresh();
+    });
+  }
+  return (
+    <div className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
+          <span className="label">Nome da obra</span>
+          <input className="input" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="label">Situação</span>
+          <select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
+            <option value="IN_PROGRESS">Em andamento</option>
+            <option value="DONE">Concluída</option>
+            <option value="CANCELLED">Cancelada</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="label">Responsável</span>
+          <select className="input" value={f.responsibleId ?? ""} onChange={(e) => setF({ ...f, responsibleId: e.target.value || null })}>
+            <option value="">—</option>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block">
+          <span className="label">Início</span>
+          <input type="date" className="input" value={f.startDate ?? ""} onChange={(e) => setF({ ...f, startDate: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="label">Previsão de término</span>
+          <input type="date" className="input" value={f.endDate ?? ""} onChange={(e) => setF({ ...f, endDate: e.target.value })} />
+        </label>
+      </div>
+      <div>
+        <div className="mb-2 text-sm font-semibold">Etapas</div>
+        <ul className="space-y-2">
+          {f.stages.map((s, i) => (
+            <li key={i} className="flex items-start gap-2 rounded-lg border border-slate-200 p-2">
+              <input type="checkbox" className="mt-2.5 h-4 w-4" checked={s.done} onChange={(e) => setStage(i, { done: e.target.checked })} aria-label="Concluída" />
+              <div className="grid flex-1 gap-1">
+                <input className="input py-1" value={s.name} onChange={(e) => setStage(i, { name: e.target.value })} aria-label="Nome da etapa" />
+                <input className="input py-1 text-xs" value={s.description} placeholder="Descrição" onChange={(e) => setStage(i, { description: e.target.value })} aria-label="Descrição" />
+              </div>
+              <div className="flex flex-col">
+                <button type="button" className="px-1 text-slate-400 hover:text-slate-700" onClick={() => move(i, -1)} aria-label="Subir">
+                  ▲
+                </button>
+                <button type="button" className="px-1 text-slate-400 hover:text-slate-700" onClick={() => move(i, 1)} aria-label="Descer">
+                  ▼
+                </button>
+              </div>
+              <button type="button" className="px-1 pt-2 text-slate-400 hover:text-red-600" onClick={() => setF({ ...f, stages: f.stages.filter((_, j) => j !== i) })} aria-label="Remover etapa">
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => setF({ ...f, stages: [...f.stages, { name: "Nova etapa", description: "", done: false }] })}>
+          + Etapa
+        </button>
+      </div>
+      <label className="block">
+        <span className="label">Anotações</span>
+        <textarea className="input min-h-20" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+      </label>
+      {msg && <p className={msg.ok ? "text-sm text-emerald-700" : "text-sm text-red-600"}>{msg.text}</p>}
+      <button type="button" className="btn-primary" onClick={save} disabled={pending}>
+        {pending ? "Salvando..." : "Salvar obra"}
+      </button>
+    </div>
+  );
+}
