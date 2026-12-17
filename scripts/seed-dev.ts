@@ -23,9 +23,11 @@ async function main() {
   await db.update(schema.users).set({ passwordHash: await hashPassword("Admin12345"), mustChangePassword: false }).where(eq(schema.users.email, "admin@prime.test"));
   const gestor = await user("gestor@prime.test", "Carlos Gestor", "Gestor12345");
   const colab = await user("colab@prime.test", "Bruno Colaborador", "Colab12345");
+  const depts = await db.select().from(schema.departments).where(eq(schema.departments.companyId, companyId));
+  const dept = (n: string) => depts.find((d) => d.name === n)?.id ?? null;
   await db.insert(schema.memberships).values([
-    { userId: gestor, companyId, role: "MANAGER" },
-    { userId: colab, companyId, role: "COLLABORATOR", managerUserId: gestor },
+    { userId: gestor, companyId, role: "MANAGER", employeeCode: "0002", departmentId: dept("Comercial"), jobTitle: "Gerente comercial" },
+    { userId: colab, companyId, role: "COLLABORATOR", managerUserId: gestor, employeeCode: "0003", departmentId: dept("Comercial"), jobTitle: "Orçamentista" },
   ]);
   await db
     .update(schema.companySettings)

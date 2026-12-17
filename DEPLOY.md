@@ -40,6 +40,29 @@ O repositório já vem pronto. Se ainda não estiver no seu GitHub, crie um repo
 Em **/plataforma → Nova empresa**: nome, endereço (ex.: `drywall-silva`), nome e e-mail do responsável.
 O sistema mostra uma **senha temporária** — envie para o cliente junto com o link de login. No primeiro acesso ele cria a própria senha.
 
+## 6. E-mails (envio do acesso para novos funcionários)
+
+O sistema envia por e-mail o login, a senha temporária e a matrícula quando alguém é cadastrado, e a nova senha quando ela é redefinida. Funciona com qualquer SMTP. O jeito grátis mais simples é uma conta Gmail:
+
+1. Na conta Google que vai enviar, ative a **Verificação em duas etapas**.
+2. Acesse https://myaccount.google.com/apppasswords, crie uma senha de app (nome: OrçaFácil) e copie os 16 caracteres.
+3. Na Vercel, em Settings → Environment Variables, adicione:
+
+| Nome | Valor |
+| --- | --- |
+| `SMTP_HOST` | `smtp.gmail.com` |
+| `SMTP_PORT` | `465` |
+| `SMTP_USER` | o e-mail Gmail que vai enviar |
+| `SMTP_PASS` | a senha de app de 16 caracteres (marque como Secret) |
+| `APP_URL` | `https://orcafacil-saas.vercel.app` (o endereço do site) |
+
+4. Faça um novo deploy. Em **Configurações da empresa** aparece “E-mails do sistema: Ativo”.
+
+O e-mail chega com o nome da empresa como remetente, e as respostas vão para o e-mail de contato da empresa.
+Limite do Gmail: ~500 e-mails por dia. Quando crescer, troque por Brevo, Resend ou Amazon SES com domínio próprio (só mudar as variáveis).
+
+Sem SMTP configurado, tudo funciona igual — a senha temporária aparece na tela para ser repassada.
+
 ## Limites do plano gratuito (para saber quando mudar)
 
 - **Neon grátis**: 0,5 GB de dados. Cada foto ocupa ~100–300 KB depois de comprimida; dá para dezenas de empresas pequenas. O banco “dorme” quando não é usado e o primeiro acesso depois disso demora ~1 s.

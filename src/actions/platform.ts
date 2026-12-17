@@ -10,6 +10,7 @@ import { ActionError, createSession, getSession, hashPassword } from "@/server/a
 import { run, type ActionResult } from "@/server/action";
 import { createCompany, resetOwnerPassword, slugify, updateCompany } from "@/server/platform";
 import { audit } from "@/server/audit";
+import { appUrl, sendAccessEmail } from "@/server/email";
 
 async function platformActor() {
   const s = await getSession();
@@ -17,7 +18,7 @@ async function platformActor() {
   return { userId: s.user.id };
 }
 
-export async function createCompanyAction(_: unknown, fd: FormData): Promise<ActionResult<{ password: string | null; slug: string; existingUser: boolean }>> {
+export async function createCompanyAction(_: unknown, fd: FormData): Promise<ActionResult<{ password: string | null; slug: string; existingUser: boolean; emailSent: boolean }>> {
   return run(async () => {
     const actor = await platformActor();
     const name = String(fd.get("name") ?? "");
@@ -30,7 +31,18 @@ export async function createCompanyAction(_: unknown, fd: FormData): Promise<Act
       template: fd.get("template") || "drywall",
     });
     revalidatePath("/plataforma");
-    return { password: r.password, slug, existingUser: r.existingUser };
+    let emailSent = false;
+    if (r.password) {
+      emailSent = await sendAccessEmail({
+        to: String(fd.get("ownerEmail")).trim().toLowerCase(),
+        name: String(fd.get("ownerName")),
+        companyName: name,
+        password: r.password,
+        employeeCode: "0001",
+        loginUrl: `${await appUrl()}/login?empresa=${slug}`,
+      });
+    }
+    return { password: emailSent ? null : r.password, slug, existingUser: r.existingUser, emailSent };
   });
 }
 
@@ -42,10 +54,14 @@ export async function updateCompanyAction(_: unknown, fd: FormData): Promise<Act
   });
 }
 
-export async function resetOwnerPasswordAction(_: unknown, fd: FormData): Promise<ActionResult<{ password: string }>> {
+export async function resetOwnerPasswordAction(_: unknown, fd: FormData): Promise<ActionResult<{ password?: string; email: string; emailSent: boolean }>> {
   return run(async () => {
     const actor = await platformActor();
-    return resetOwnerPassword(actor, String(fd.get("id")));
+    const companyId = String(fd.get("id"));
+    const r = await resetOwnerPassword(actor, companyId);
+    const [c] = await db.select().from(schema.companies).where(eq(schema.companies.id, companyId));
+    const emailSent = await sendAccessEmail({ to: r.email, name: r.name, companyName: c.name, password: r.password, reset: true, loginUrl: `${await appUrl()}/login?empresa=${c.slug}` });
+    return emailSent ? { emailSent, email: r.email } : { emailSent, email: r.email, password: r.password };
   });
 }
 

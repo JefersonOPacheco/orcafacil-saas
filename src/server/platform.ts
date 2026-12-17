@@ -5,7 +5,7 @@ import { db, schema } from "@/db";
 import { ActionError, destroyAllSessionsOf, hashPassword } from "./auth";
 import { audit } from "./audit";
 import { tempPassword } from "./crypto";
-import { applyDrywallTemplate } from "./templates";
+import { applyDrywallTemplate, createDefaultDepartments } from "./templates";
 
 /** Endereços que não podem virar nome de empresa (colidem com páginas do sistema). */
 export const RESERVED_SLUGS = new Set([
@@ -78,7 +78,9 @@ export async function createCompany(actor: { userId: string }, raw: unknown) {
         .returning({ id: schema.users.id });
       userId = u.id;
     }
-    await tx.insert(schema.memberships).values({ userId, companyId: c.id, role: "OWNER" });
+    await createDefaultDepartments(tx, c.id);
+    const [adm] = await tx.select({ id: schema.departments.id }).from(schema.departments).where(sql`${schema.departments.companyId} = ${c.id} and ${schema.departments.name} = 'Administrativo'`);
+    await tx.insert(schema.memberships).values({ userId, companyId: c.id, role: "OWNER", employeeCode: "0001", departmentId: adm?.id ?? null });
     if (input.template === "drywall") await applyDrywallTemplate(tx, c.id);
     return c.id;
   });
@@ -116,5 +118,6 @@ export async function resetOwnerPassword(actor: { userId: string }, companyId: s
   await db.update(schema.users).set({ passwordHash: await hashPassword(password), mustChangePassword: true }).where(eq(schema.users.id, owner.userId));
   await destroyAllSessionsOf(owner.userId);
   await audit({ userId: actor.userId, companyId }, "platform.owner.reset_password", "user", owner.userId);
-  return { password };
+  const [u] = await db.select({ email: schema.users.email, name: schema.users.name }).from(schema.users).where(eq(schema.users.id, owner.userId));
+  return { password, email: u.email, name: u.name };
 }

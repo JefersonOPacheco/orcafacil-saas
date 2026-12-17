@@ -1,6 +1,8 @@
+import Link from "next/link";
 import { requireCompany } from "@/server/auth";
-import { listTeam } from "@/server/team";
-import { Badge, Card, PageHeader, formatDate } from "@/components/ui";
+import { listDepartments, listTeam, nextEmployeeCode } from "@/server/team";
+import { emailConfigured } from "@/server/email";
+import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { createMemberAction, resetPasswordAction, updateMemberAction } from "@/actions/team";
 import { ROLE_LABEL, type Role } from "@/lib/budget-status";
@@ -13,31 +15,81 @@ const ROLE_HELP: Record<Role, string> = {
   COLLABORATOR: "Cria orçamentos e envia para o gestor aprovar.",
 };
 
-export default async function TeamPage() {
+type Dept = { id: string; name: string; active: boolean };
+
+function DeptSelect({ depts, value }: { depts: Dept[]; value?: string | null }) {
+  return (
+    <select name="departmentId" defaultValue={value ?? ""} className="input">
+      <option value="">Sem departamento</option>
+      {depts
+        .filter((d) => d.active || d.id === value)
+        .map((d) => (
+          <option key={d.id} value={d.id}>
+            {d.name}
+          </option>
+        ))}
+    </select>
+  );
+}
+
+export default async function TeamPage({ searchParams }: { searchParams: Promise<{ depto?: string }> }) {
   const ctx = await requireCompany(["OWNER"]);
-  const team = await listTeam(ctx.companyId);
+  const { depto } = await searchParams;
+  const [team, depts, nextCode] = await Promise.all([listTeam(ctx.companyId), listDepartments(ctx.companyId), nextEmployeeCode(ctx.companyId)]);
   const managers = team.filter((t) => t.role !== "COLLABORATOR" && t.active);
+  const shown = depto ? team.filter((t) => (depto === "sem" ? !t.departmentId : t.departmentId === depto)) : team;
+  const mailOn = emailConfigured();
 
   return (
     <>
-      <PageHeader title="Equipe" subtitle="Quem acessa o sistema e o que cada um pode fazer." />
+      <PageHeader
+        title="Equipe"
+        subtitle="Quem acessa o sistema, o que cada um pode fazer e em qual departamento está."
+        actions={
+          <Link href="/app/empresa" className="btn-secondary">
+            Gerenciar departamentos
+          </Link>
+        }
+      />
+      {!mailOn && (
+        <div className="mb-4">
+          <Alert tone="warning">
+            O envio de e-mail ainda não está configurado. Por enquanto, a senha temporária aparece na tela para você repassar à pessoa.
+          </Alert>
+        </div>
+      )}
+      <div className="mb-4 flex flex-wrap gap-2 text-sm">
+        <Link href="/app/equipe" className={`rounded-full border px-3 py-1 ${!depto ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600"}`}>
+          Todos <span className="opacity-60">{team.length}</span>
+        </Link>
+        {depts.map((d) => {
+          const n = team.filter((t) => t.departmentId === d.id).length;
+          return n ? (
+            <Link key={d.id} href={`/app/equipe?depto=${d.id}`} className={`rounded-full border px-3 py-1 ${depto === d.id ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600"}`}>
+              {d.name} <span className="opacity-60">{n}</span>
+            </Link>
+          ) : null;
+        })}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-3 lg:col-span-2">
-          {team.map((m) => (
+          {shown.map((m) => (
             <details key={m.userId} className="card group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
-                <div>
-                  <div className="flex items-center gap-2 font-medium">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 font-medium">
+                    <span className="font-mono text-xs text-slate-400">{m.employeeCode ?? "—"}</span>
                     {m.name} {m.userId === ctx.userId && <span className="text-xs text-slate-400">(você)</span>}
                     {!m.active && <Badge tone="red">Desativado</Badge>}
                     {m.mustChangePassword && m.active && <Badge tone="amber">Primeiro acesso pendente</Badge>}
                   </div>
-                  <div className="text-sm text-slate-500">
-                    {m.email}
+                  <div className="truncate text-sm text-slate-500">
+                    {[m.jobTitle, m.departmentName, m.email].filter(Boolean).join(" · ")}
                     {m.managerName ? ` · gestor: ${m.managerName}` : ""}
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="shrink-0 text-right">
                   <Badge tone={m.role === "OWNER" ? "violet" : m.role === "MANAGER" ? "blue" : "gray"}>{ROLE_LABEL[m.role]}</Badge>
                   <div className="mt-1 text-xs text-slate-400">{m.lastLogin ? `Último acesso ${formatDate(m.lastLogin)}` : "Nunca acessou"}</div>
                 </div>
@@ -45,12 +97,28 @@ export default async function TeamPage() {
               <div className="grid gap-6 border-t border-slate-100 p-5 md:grid-cols-2">
                 <ActionForm action={updateMemberAction} success="Alterações salvas." className="space-y-3">
                   <input type="hidden" name="userId" value={m.userId} />
+                  <div className="grid grid-cols-3 gap-3">
+                    <label className="col-span-2 block">
+                      <span className="label">Nome</span>
+                      <input name="name" defaultValue={m.name} className="input" required />
+                    </label>
+                    <label className="block">
+                      <span className="label">Matrícula</span>
+                      <input name="employeeCode" defaultValue={m.employeeCode ?? ""} className="input font-mono" maxLength={20} />
+                    </label>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <label className="block">
+                      <span className="label">Departamento</span>
+                      <DeptSelect depts={depts} value={m.departmentId} />
+                    </label>
+                    <label className="block">
+                      <span className="label">Cargo</span>
+                      <input name="jobTitle" defaultValue={m.jobTitle} className="input" maxLength={60} placeholder="Ex.: Orçamentista" />
+                    </label>
+                  </div>
                   <label className="block">
-                    <span className="label">Nome</span>
-                    <input name="name" defaultValue={m.name} className="input" required />
-                  </label>
-                  <label className="block">
-                    <span className="label">Função</span>
+                    <span className="label">Acesso no sistema</span>
                     <select name="role" defaultValue={m.role} className="input">
                       {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                         <option key={r} value={r}>
@@ -79,23 +147,33 @@ export default async function TeamPage() {
                 </ActionForm>
                 <div>
                   <div className="text-sm font-medium">Senha</div>
-                  <p className="mt-1 text-sm text-slate-500">Gera uma senha temporária e encerra as sessões abertas. A pessoa cria a própria senha no próximo acesso.</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Gera uma senha temporária {mailOn ? `e envia para ${m.email}` : ""}. As sessões abertas são encerradas e a pessoa cria a própria senha no próximo acesso.
+                  </p>
                   <ActionForm
                     action={resetPasswordAction}
                     confirmText={`Gerar nova senha para ${m.name}?`}
                     className="mt-3"
                     refresh={false}
-                    secret={{ field: "password", label: `Senha temporária de ${m.name}` }}
+                    secret={{
+                      field: "password",
+                      label: `Não foi possível enviar o e-mail. Senha temporária de ${m.name}:`,
+                      fallback: "Nova senha enviada para {email}.",
+                    }}
                   >
                     <input type="hidden" name="userId" value={m.userId} />
                     <SubmitButton className="btn-secondary" pendingText="Gerando...">
-                      Gerar nova senha
+                      {mailOn ? "Gerar e enviar nova senha" : "Gerar nova senha"}
                     </SubmitButton>
                   </ActionForm>
+                  <dl className="mt-6 space-y-1 text-xs text-slate-500">
+                    <div>Cadastrado em {formatDate(m.createdAt)}</div>
+                  </dl>
                 </div>
               </div>
             </details>
           ))}
+          {!shown.length && <p className="card p-6 text-center text-sm text-slate-500">Ninguém neste departamento.</p>}
         </div>
 
         <Card title="Adicionar pessoa">
@@ -103,18 +181,40 @@ export default async function TeamPage() {
             action={createMemberAction}
             className="space-y-3"
             resetOnSuccess
-            secret={{ field: "password", label: "Conta criada. Envie para {email} o endereço de login e esta senha temporária:" }}
+            secret={{
+              field: "password",
+              label: mailOn
+                ? "Conta criada (matrícula {employeeCode}), mas o e-mail não saiu. Envie para {email} esta senha temporária:"
+                : "Conta criada (matrícula {employeeCode}). Envie para {email} o endereço de login e esta senha temporária:",
+              fallback: "Conta criada com a matrícula {employeeCode}. O login e a senha temporária foram enviados para {email}.",
+            }}
           >
             <label className="block">
-              <span className="label">Nome</span>
+              <span className="label">Nome completo</span>
               <input name="name" required className="input" />
             </label>
             <label className="block">
               <span className="label">E-mail (login)</span>
               <input name="email" type="email" required className="input" />
+              {mailOn && <span className="mt-1 block text-xs text-slate-500">O acesso será enviado para este e-mail.</span>}
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="label">Matrícula</span>
+                <input name="employeeCode" className="input font-mono" placeholder={nextCode} maxLength={20} />
+                <span className="mt-1 block text-xs text-slate-500">Vazio = {nextCode}</span>
+              </label>
+              <label className="block">
+                <span className="label">Cargo</span>
+                <input name="jobTitle" className="input" maxLength={60} />
+              </label>
+            </div>
+            <label className="block">
+              <span className="label">Departamento</span>
+              <DeptSelect depts={depts} />
             </label>
             <label className="block">
-              <span className="label">Função</span>
+              <span className="label">Acesso no sistema</span>
               <select name="role" defaultValue="COLLABORATOR" className="input">
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                   <option key={r} value={r}>
@@ -134,7 +234,7 @@ export default async function TeamPage() {
                 ))}
               </select>
             </label>
-            <SubmitButton className="btn-primary w-full">Criar acesso</SubmitButton>
+            <SubmitButton className="btn-primary w-full">{mailOn ? "Criar e enviar acesso" : "Criar acesso"}</SubmitButton>
           </ActionForm>
           <ul className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
             {(Object.keys(ROLE_HELP) as Role[]).map((r) => (
@@ -142,6 +242,9 @@ export default async function TeamPage() {
                 <strong className="text-slate-700">{ROLE_LABEL[r]}:</strong> {ROLE_HELP[r]}
               </li>
             ))}
+            <li>
+              <strong className="text-slate-700">Departamento</strong> serve só para organização e não muda o que a pessoa pode fazer.
+            </li>
           </ul>
         </Card>
       </div>

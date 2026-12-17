@@ -24,6 +24,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     items.push(
       { href: "/app/catalogo", label: "Serviços e materiais", icon: "box" },
       { href: "/app/equipe", label: "Equipe", icon: "team" },
+      { href: "/app/empresa", label: "Configurações da empresa", icon: "gear" },
       { href: "/app/site", label: "Meu site e marca", icon: "site" },
     );
   }

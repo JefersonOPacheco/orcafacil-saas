@@ -732,7 +732,16 @@ export async function createProjectFromBudget(tx: Tx, row: typeof b.$inferSelect
       .orderBy(asc(schema.serviceStages.sortOrder));
     if (stages.length) {
       await tx.insert(schema.projectStages).values(
-        stages.map((s, i) => ({ companyId: row.companyId, projectId: p.id, name: s.name, description: s.description, sortOrder: i })),
+        stages.map((s, i) => ({
+          companyId: row.companyId,
+          projectId: p.id,
+          name: s.name,
+          description: s.description,
+          sortOrder: i,
+          // Etapas como a medição já foram feitas antes de o cliente fechar.
+          done: s.doneOnAccept,
+          doneAt: s.doneOnAccept ? new Date() : null,
+        })),
       );
     }
   }

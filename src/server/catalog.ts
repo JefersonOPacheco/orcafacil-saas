@@ -29,7 +29,7 @@ export const serviceSchema = z.object({
   sortOrder: z.coerce.number().int().min(0).max(999).default(0),
   imageAssetId: z.string().uuid().nullable().optional(),
   stages: z
-    .array(z.object({ name: z.string().trim().min(1).max(80), description: z.string().trim().max(300).default("") }))
+    .array(z.object({ name: z.string().trim().min(1).max(80), description: z.string().trim().max(300).default(""), doneOnAccept: z.boolean().default(false) }))
     .max(30)
     .default([]),
 });

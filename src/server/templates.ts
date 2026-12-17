@@ -33,7 +33,8 @@ type Svc = {
   description: string;
   price: number;
   features: string[];
-  stages: [string, string][];
+  /** [nome, descrição, já concluída quando o cliente aceita?] */
+  stages: [string, string, boolean?][];
 };
 
 const SERVICES: Svc[] = [
@@ -44,7 +45,7 @@ const SERVICES: Svc[] = [
     price: 65,
     features: ["Rebaixamento simples", "Sanca decorativa", "Iluminação embutida"],
     stages: [
-      ["Medição", "Visita técnica e conferência das medidas"],
+      ["Medição", "Visita técnica e conferência das medidas", true],
       ["Proteção do local", "Proteção de móveis e pisos"],
       ["Estrutura", "Fixação de tabicas, tirantes e perfis F530"],
       ["Fechamento", "Fixação das placas na estrutura"],
@@ -59,7 +60,8 @@ const SERVICES: Svc[] = [
     price: 85,
     features: ["Parede simples", "Com isolamento acústico", "Vão para porta"],
     stages: [
-      ["Medição e marcação", "Marcação no piso e no teto"],
+      ["Medição", "Visita técnica e conferência das medidas", true],
+      ["Marcação", "Marcação no piso e no teto"],
       ["Estrutura", "Guias e montantes a cada 60 cm"],
       ["Instalações", "Passagem de elétrica e hidráulica (se houver)"],
       ["Isolamento", "Lã de vidro entre os montantes (se contratado)"],
@@ -75,7 +77,7 @@ const SERVICES: Svc[] = [
     price: 75,
     features: ["Correção de paredes", "Nichos", "Painéis decorativos"],
     stages: [
-      ["Medição", "Conferência das medidas e do prumo"],
+      ["Medição", "Conferência das medidas e do prumo", true],
       ["Estrutura", "Fixação dos perfis ômega"],
       ["Fechamento", "Fixação das placas"],
       ["Tratamento de juntas", "Fita e massa"],
@@ -196,7 +198,9 @@ export async function applyDrywallTemplate(tx: Tx | typeof db, companyId: string
       })
       .returning({ id: schema.services.id });
     svcIds[s.key] = r.id;
-    await tx.insert(schema.serviceStages).values(s.stages.map(([name, description], j) => ({ companyId, serviceId: r.id, name, description, sortOrder: j })));
+    await tx
+      .insert(schema.serviceStages)
+      .values(s.stages.map(([name, description, doneOnAccept], j) => ({ companyId, serviceId: r.id, name, description, sortOrder: j, doneOnAccept: !!doneOnAccept })));
   }
   for (const k of KITS) {
     const [r] = await tx
@@ -209,3 +213,10 @@ export async function applyDrywallTemplate(tx: Tx | typeof db, companyId: string
   }
   return { services: svcIds, materials: matIds };
 }
+
+export const DEFAULT_DEPARTMENTS = ["Administrativo", "Comercial", "Financeiro", "RH", "Obras"];
+
+export async function createDefaultDepartments(tx: Tx | typeof db, companyId: string) {
+  await tx.insert(schema.departments).values(DEFAULT_DEPARTMENTS.map((name, i) => ({ companyId, name, sortOrder: i })));
+}
+

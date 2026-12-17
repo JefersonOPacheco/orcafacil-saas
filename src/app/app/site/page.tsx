@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { requireCompany } from "@/server/auth";
 import { getSettings, listPortfolio } from "@/server/settings";
 import { Card, PageHeader, Tabs } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { ImageUpload } from "@/components/image-upload";
 import { ContentEditor, ThemeEditor } from "@/components/site-editors";
-import { addPortfolioAction, deletePortfolioAction, saveBusinessAction, slotImageAction, updatePortfolioAction } from "@/actions/site";
+import { addPortfolioAction, deletePortfolioAction, slotImageAction, updatePortfolioAction } from "@/actions/site";
 
 export const metadata = { title: "Meu site e marca" };
 
@@ -13,7 +14,6 @@ const TABS = [
   { key: "marca", label: "Marca e cores" },
   { key: "textos", label: "Textos do site" },
   { key: "imagens", label: "Imagens e portfólio" },
-  { key: "propostas", label: "Dados da empresa e propostas" },
 ];
 
 const img = (id: string | null) => (id ? `/api/assets/${id}` : null);
@@ -21,6 +21,7 @@ const img = (id: string | null) => (id ? `/api/assets/${id}` : null);
 export default async function SitePage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
   const ctx = await requireCompany(["OWNER"]);
   const { aba = "marca" } = await searchParams;
+  if (aba === "propostas") redirect("/app/empresa");
   const tab = TABS.some((t) => t.key === aba) ? aba : "marca";
   const settings = await getSettings(ctx.companyId);
 
@@ -66,43 +67,6 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
 
       {tab === "imagens" && <ImagesTab companyId={ctx.companyId} hero={settings.heroAssetId} about={settings.aboutAssetId} />}
 
-      {tab === "propostas" && (
-        <Card title="Dados que aparecem nas propostas">
-          <ActionForm action={saveBusinessAction} success="Dados salvos." className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-3">
-              <label className="block">
-                <span className="label">Nome da empresa (exibição)</span>
-                <input name="companyName" defaultValue={ctx.companyName} className="input" required />
-              </label>
-              <label className="block">
-                <span className="label">Razão social</span>
-                <input name="legalName" defaultValue={settings.business.legalName} className="input" />
-              </label>
-              <label className="block">
-                <span className="label">CNPJ / CPF</span>
-                <input name="document" defaultValue={settings.business.document} className="input" />
-              </label>
-              <label className="block">
-                <span className="label">Validade padrão da proposta (dias)</span>
-                <input name="validityDays" type="number" min={1} max={365} defaultValue={settings.business.validityDays} className="input" />
-              </label>
-              <label className="block">
-                <span className="label">Desconto máximo do colaborador (%)</span>
-                <input name="maxDiscountCollaborator" inputMode="decimal" defaultValue={settings.business.maxDiscountCollaborator} className="input" />
-              </label>
-            </div>
-            <label className="block">
-              <span className="label">Condições de pagamento</span>
-              <textarea name="paymentTerms" defaultValue={settings.business.paymentTerms} className="input min-h-20" maxLength={1000} />
-            </label>
-            <label className="block">
-              <span className="label">Termos da proposta</span>
-              <textarea name="proposalTerms" defaultValue={settings.business.proposalTerms} className="input min-h-28" maxLength={2000} />
-            </label>
-            <SubmitButton>Salvar</SubmitButton>
-          </ActionForm>
-        </Card>
-      )}
     </>
   );
 }

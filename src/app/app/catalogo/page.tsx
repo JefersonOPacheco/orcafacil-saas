@@ -38,7 +38,7 @@ export default async function ServicesPage() {
             </summary>
             <div className="grid gap-6 border-t border-slate-100 p-5 lg:grid-cols-3">
               <div className="lg:col-span-2">
-                <ServiceForm initial={{ ...s, stages: stages[i].map((x) => ({ name: x.name, description: x.description })) }} />
+                <ServiceForm initial={{ ...s, stages: stages[i].map((x) => ({ name: x.name, description: x.description, doneOnAccept: x.doneOnAccept })) }} />
               </div>
               <ImageUpload action={serviceImageAction} fields={{ id: s.id }} currentUrl={s.imageAssetId ? `/api/assets/${s.imageAssetId}` : null} label="Foto do serviço (site)" />
             </div>

@@ -15,7 +15,7 @@ type ServiceData = {
   showOnSite: boolean;
   active: boolean;
   sortOrder: number;
-  stages: { name: string; description: string }[];
+  stages: { name: string; description: string; doneOnAccept: boolean }[];
 };
 
 export function ServiceForm({ initial, onDone }: { initial?: ServiceData; onDone?: () => void }) {
@@ -101,20 +101,26 @@ export function ServiceForm({ initial, onDone }: { initial?: ServiceData; onDone
 
       <div>
         <div className="mb-1 text-sm font-semibold">Etapas padrão da obra</div>
-        <p className="mb-2 text-xs text-slate-500">Quando o cliente aceitar a proposta, a obra é criada com estas etapas.</p>
+        <p className="mb-2 text-xs text-slate-500">
+          Quando o cliente aceitar a proposta, a obra é criada com estas etapas. Marque “Feita antes de fechar” nas etapas que acontecem antes do aceite (ex.: medição) — elas já nascem concluídas.
+        </p>
         <ol className="space-y-2">
           {f.stages.map((s, i) => (
-            <li key={i} className="flex gap-2">
+            <li key={i} className="flex items-center gap-2">
               <span className="w-6 pt-2 text-right text-xs text-slate-400">{i + 1}.</span>
               <input className="input" value={s.name} placeholder="Etapa" onChange={(e) => setF({ ...f, stages: f.stages.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
               <input className="input" value={s.description} placeholder="Descrição (opcional)" onChange={(e) => setF({ ...f, stages: f.stages.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)) })} />
+              <label className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs text-slate-600" title="A obra já começa com esta etapa concluída">
+                <input type="checkbox" className="h-4 w-4" checked={s.doneOnAccept} onChange={(e) => setF({ ...f, stages: f.stages.map((x, j) => (j === i ? { ...x, doneOnAccept: e.target.checked } : x)) })} />
+                Feita antes de fechar
+              </label>
               <button type="button" className="px-2 text-slate-400 hover:text-red-600" onClick={() => setF({ ...f, stages: f.stages.filter((_, j) => j !== i) })} aria-label="Remover etapa">
                 ✕
               </button>
             </li>
           ))}
         </ol>
-        <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => setF({ ...f, stages: [...f.stages, { name: "", description: "" }] })}>
+        <button type="button" className="btn-secondary btn-sm mt-2" onClick={() => setF({ ...f, stages: [...f.stages, { name: "", description: "", doneOnAccept: false }] })}>
           + Etapa
         </button>
       </div>

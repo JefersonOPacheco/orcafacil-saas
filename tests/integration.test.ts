@@ -19,7 +19,7 @@ import { listKits, listMaterials, listServices } from "@/server/catalog";
 import { expandKit } from "@/lib/calc";
 import { getProject, listClients, listProjects } from "@/server/clients-projects";
 import { listCompanies } from "@/server/platform";
-import { listTeam } from "@/server/team";
+import { createMember as createMember2, deleteDepartment, listDepartments, listTeam, saveDepartment, updateMember } from "@/server/team";
 
 const SIG = "data:image/png;base64,iVBORw0KGgo=";
 let A: { owner: CompanyCtx; manager: CompanyCtx; collab: CompanyCtx; other: CompanyCtx };
@@ -117,7 +117,11 @@ describe("fluxo do orçamento", () => {
     expect(done!.clientSignedAt).toBeTruthy();
     // virou obra com as etapas do serviço
     const project = await getProject(A.manager, done!.projectId!);
-    expect(project!.stages.length).toBe(7);
+    expect(project!.stages.length).toBe(8);
+    // medição já vem concluída: foi feita antes de o cliente fechar
+    expect(project!.stages[0].name).toBe("Medição");
+    expect(project!.stages[0].done).toBe(true);
+    expect(project!.stages.filter((s) => s.done).length).toBe(1);
     // não pode assinar duas vezes
     await expect(signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1", userAgent: "x" })).rejects.toThrow();
   });
@@ -212,12 +216,55 @@ describe("listagens com contagens", () => {
     const total = clients.reduce((s, c) => s + c.budgets, 0);
     expect(total).toBe((await getStats(A.owner)).all.count);
     const projects = await listProjects(A.owner);
-    expect(projects[0].total).toBe(7);
+    expect(projects[0].total).toBe(8);
+    expect(projects[0].done).toBe(1);
     const companies = await listCompanies();
     expect(companies.find((c) => c.slug === "empresa-a")!.users).toBe(4);
     expect(companies.find((c) => c.slug === "empresa-a")!.owner).toBe("dono@a.com");
     const team = await listTeam(A.owner.companyId);
     expect(team.find((t) => t.name === "Colab")!.managerName).toBe("Gestor");
+  });
+});
+
+describe("departamentos e matrícula", () => {
+  it("empresa nova já vem com departamentos e o dono com matrícula 0001", async () => {
+    const depts = await listDepartments(A.owner.companyId);
+    expect(depts.map((d) => d.name)).toEqual(["Administrativo", "Comercial", "Financeiro", "RH", "Obras"]);
+    const team = await listTeam(A.owner.companyId);
+    expect(team.find((t) => t.role === "OWNER")!.employeeCode).toBe("0001");
+    expect(team.find((t) => t.role === "OWNER")!.departmentName).toBe("Administrativo");
+    // gestor, colab e outro receberam 0002..0004 automaticamente
+    expect(team.map((t) => t.employeeCode).sort()).toEqual(["0001", "0002", "0003", "0004"]);
+  });
+
+  it("matrícula repetida é recusada e departamento de outra empresa também", async () => {
+    const depts = await listDepartments(A.owner.companyId);
+    const obras = depts.find((d) => d.name === "Obras")!;
+    const r = await createMember2(A.owner, { name: "Pedro Obra", email: "pedro@a.com", role: "COLLABORATOR", departmentId: obras.id, employeeCode: "OB-10", jobTitle: "Encarregado" });
+    expect(r.employeeCode).toBe("OB-10");
+    await expect(createMember2(A.owner, { name: "Outro", email: "x2@a.com", role: "COLLABORATOR", employeeCode: "OB-10" })).rejects.toThrow(/já está em uso/);
+    const deptsB = await listDepartments(B.owner.companyId);
+    await expect(createMember2(A.owner, { name: "Outro", email: "x3@a.com", role: "COLLABORATOR", departmentId: deptsB[0].id })).rejects.toThrow(/Departamento inválido/);
+    // próxima automática continua numérica
+    const auto = await createMember2(A.owner, { name: "Auto", email: "auto@a.com", role: "COLLABORATOR" });
+    expect(auto.employeeCode).toBe("0005");
+    await updateMember(A.owner, r.userId, { name: "Pedro Obra", role: "COLLABORATOR", departmentId: null, employeeCode: "OB-11", active: true });
+    const team = await listTeam(A.owner.companyId);
+    expect(team.find((t) => t.userId === r.userId)!.employeeCode).toBe("OB-11");
+  });
+
+  it("criar, renomear e excluir departamento (pessoas ficam sem departamento)", async () => {
+    await saveDepartment(A.owner, { name: "Compras" });
+    await expect(saveDepartment(A.owner, { name: "compras" })).rejects.toThrow(/Já existe/);
+    let depts = await listDepartments(A.owner.companyId);
+    const obras = depts.find((d) => d.name === "Obras")!;
+    const m = await createMember2(A.owner, { name: "Zé", email: "ze@a.com", role: "COLLABORATOR", departmentId: obras.id });
+    await deleteDepartment(A.owner, obras.id);
+    await deleteDepartment(B.owner, depts.find((d) => d.name === "RH")!.id); // outra empresa não apaga
+    depts = await listDepartments(A.owner.companyId);
+    expect(depts.some((d) => d.name === "RH")).toBe(true);
+    const team = await listTeam(A.owner.companyId);
+    expect(team.find((t) => t.userId === m.userId)!.departmentId).toBeNull();
   });
 });
 

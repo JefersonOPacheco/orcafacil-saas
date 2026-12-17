@@ -66,6 +66,20 @@ export const companies = pgTable(
   (t) => [uniqueIndex("companies_slug_uq").on(t.slug), uniqueIndex("companies_domain_uq").on(t.customDomain)],
 );
 
+/** Departamentos da empresa (RH, Financeiro, Obras...). Só organização — não muda permissões. */
+export const departments = pgTable(
+  "departments",
+  {
+    id: id(),
+    companyId: companyRef(),
+    name: text("name").notNull(),
+    active: boolean("active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("departments_company_idx").on(t.companyId), uniqueIndex("departments_company_name_uq").on(t.companyId, sql`lower(${t.name})`)],
+);
+
 export const memberships = pgTable(
   "memberships",
   {
@@ -77,10 +91,18 @@ export const memberships = pgTable(
     role: memberRole("role").notNull(),
     /** Gestor responsável (somente para colaboradores). */
     managerUserId: uuid("manager_user_id").references(() => users.id, { onDelete: "set null" }),
+    departmentId: uuid("department_id").references(() => departments.id, { onDelete: "set null" }),
+    /** Matrícula do funcionário — única dentro da empresa. */
+    employeeCode: text("employee_code"),
+    jobTitle: text("job_title").notNull().default(""),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("memberships_user_company_uq").on(t.userId, t.companyId), index("memberships_company_idx").on(t.companyId)],
+  (t) => [
+    uniqueIndex("memberships_user_company_uq").on(t.userId, t.companyId),
+    index("memberships_company_idx").on(t.companyId),
+    uniqueIndex("memberships_company_code_uq").on(t.companyId, t.employeeCode),
+  ],
 );
 
 export const sessions = pgTable(
@@ -197,6 +219,8 @@ export const serviceStages = pgTable(
     name: text("name").notNull(),
     description: text("description").notNull().default(""),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Etapa já feita antes do fechamento (ex.: medição) — a obra nasce com ela concluída. */
+    doneOnAccept: boolean("done_on_accept").notNull().default(false),
   },
   (t) => [index("service_stages_service_idx").on(t.serviceId)],
 );
