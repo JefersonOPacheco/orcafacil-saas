@@ -5,6 +5,11 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
+  if (process.env.VERCEL) {
+    console.error("\n[migrate] ERRO: a variável DATABASE_URL não está configurada na Vercel.\n" +
+      "Vá em Settings → Environment Variables, adicione DATABASE_URL com a string da Neon e faça Redeploy.\n");
+    process.exit(1);
+  }
   console.log("[migrate] DATABASE_URL não definida — pulando migrações.");
   process.exit(0);
 }

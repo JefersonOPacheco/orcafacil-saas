@@ -75,7 +75,6 @@ export default async function MaterialsPage() {
         </Card>
         <Card title="Planilha">
           <p className="text-sm text-slate-600">Atualize preços em massa: baixe a planilha, edite no Excel e importe. Materiais com o mesmo nome são atualizados.</p>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- download de arquivo, não é página */}
           <a href="/api/materiais" download className="btn-secondary btn-sm mt-3">
             Baixar planilha (CSV)
           </a>
