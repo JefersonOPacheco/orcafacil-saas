@@ -125,7 +125,14 @@ export const contentSchema = z.object({
       showWhatsappButton: z.boolean().default(true),
     })
     .default({}),
-  footer: z.object({ text: text(300) }).default({}),
+  footer: z
+    .object({
+      text: text(300),
+      /** Link discreto "Área da equipe" no rodapé, para funcionários entrarem no painel. */
+      showStaffLink: z.boolean().default(true),
+      staffLinkText: text(40, "Área da equipe"),
+    })
+    .default({}),
 });
 
 export const businessSchema = z.object({

@@ -343,6 +343,8 @@ export function ContentEditor({ initial }: { initial: SiteContent }) {
 
       <Block title="Rodapé e Google">
         <TextIn label="Texto do rodapé" value={c.footer.text} onChange={(v) => up("footer", { text: v })} />
+        <Toggle label="Mostrar link de acesso da equipe no rodapé" checked={c.footer.showStaffLink} onChange={(v) => up("footer", { showStaffLink: v })} />
+        <TextIn label="Texto do link" value={c.footer.staffLinkText} onChange={(v) => up("footer", { staffLinkText: v })} max={40} hint='Ex.: "Área da equipe", "Acesso restrito", "Funcionários"' />
         <TextIn label="Título da página no Google" value={c.seo.title} onChange={(v) => up("seo", { title: v })} max={80} />
         <TextIn label="Descrição no Google" area value={c.seo.description} onChange={(v) => up("seo", { description: v })} max={200} />
       </Block>

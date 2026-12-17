@@ -319,8 +319,19 @@ export default async function CompanySite({ params }: Props) {
             )}
           </div>
         </div>
-        <div className="border-t border-white/10 py-5 text-center text-xs text-slate-400">
-          © {new Date().getFullYear()} {company.name}
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-5 text-xs text-slate-400 sm:px-6">
+          <span>
+            © {new Date().getFullYear()} {company.name}
+          </span>
+          {c.footer.showStaffLink && (
+            <a href={`/login?empresa=${company.slug}`} rel="nofollow" className="inline-flex items-center gap-1.5 hover:text-white">
+              <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+                <rect x="4" y="11" width="16" height="10" rx="2" />
+                <path d="M8 11V7a4 4 0 018 0v4" />
+              </svg>
+              {c.footer.staffLinkText || "Área da equipe"}
+            </a>
+          )}
         </div>
       </footer>
 
