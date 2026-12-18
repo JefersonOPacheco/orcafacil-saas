@@ -60,6 +60,8 @@ export async function geocode(a: GeoAddress): Promise<Point | null> {
   let precision: Point["precision"] = "endereco";
   if (street) {
     found = await nominatim({ street: number ? `${number} ${street}` : street, city, state, country: "Brasil" });
+    // No Brasil o mapa nem sempre tem o número da casa: aí o ponto cai em algum lugar da rua.
+    if (found && number && !new RegExp(`(^|\\D)${number.replace(/\D/g, "")}(\\D|$)`).test(found.label)) precision = "rua";
     if (!found) {
       precision = "rua";
       found = await nominatim({ q: `${street}, ${city} - ${state}, Brasil` });
@@ -107,11 +109,13 @@ export async function distanceKm(from: GeoAddress, to: GeoAddress): Promise<Dist
   if (!a) return { ok: false, error: "Não encontramos o endereço de saída. Confira o CEP e o número da empresa." };
   if (!b) return { ok: false, error: "Não encontramos o endereço da obra. Confira o CEP e o número." };
   const approximate = a.precision === "cidade" || b.precision === "cidade";
+  const streetOnly = !approximate && (a.precision === "rua" || b.precision === "rua");
   const road = await roadKm(a, b);
   const km = Math.round((road ?? haversineKm(a, b) * 1.3) * 10) / 10;
   const notes: string[] = [];
   if (!road) notes.push("rota indisponível agora: estimativa pela distância em linha reta");
   if (approximate) notes.push("endereço localizado só pela cidade, confira os km");
+  if (streetOnly) notes.push("o mapa não tem o número exato, então pode variar um pouco em ruas longas");
   const short = (l: string) => l.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3).join(", ");
   return { ok: true, km, method: road ? "rota" : "linha-reta", approximate, note: notes.join("; "), from: short(a.label), to: short(b.label) };
 }
