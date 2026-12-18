@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cn } from "./ui";
+import { InstallApp } from "./install-app";
 
 export type NavItem = { href: string; label: string; icon: string; badge?: number };
 
@@ -118,6 +119,9 @@ export function MobileNav({
             </div>
             <div className="flex-1 overflow-y-auto p-3">
               <NavList items={items} onNavigate={() => setOpen(false)} />
+              <div className="mt-4">
+                <InstallApp />
+              </div>
             </div>
             <div className="flex gap-2 border-t border-slate-100 p-3">
               <a href={siteHref} target="_blank" rel="noopener" className="btn-secondary flex-1">

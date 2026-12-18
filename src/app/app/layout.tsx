@@ -1,4 +1,7 @@
+import type { Metadata, Viewport } from "next";
 import Link from "next/link";
+import { InstallApp } from "@/components/install-app";
+import { pwaBrand } from "@/server/pwa";
 import { requireCompany } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { getStats } from "@/server/budgets";
@@ -8,6 +11,22 @@ import { MobileNav, SidebarNav, type NavItem } from "@/components/app-nav";
 import { logoutAction } from "@/actions/auth";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const b = await pwaBrand();
+  const v = b.iconAssetId ?? "padrao";
+  return {
+    title: { default: b.name, template: `%s · ${b.name}` },
+    manifest: "/api/pwa/manifest",
+    appleWebApp: { capable: true, title: b.short, statusBarStyle: "default" },
+    icons: { icon: `/api/pwa/icon?size=192&v=${v}`, apple: `/api/pwa/icon?size=180&v=${v}` },
+  };
+}
+
+export async function generateViewport(): Promise<Viewport> {
+  const b = await pwaBrand();
+  return { themeColor: b.color, width: "device-width", initialScale: 1 };
+}
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const ctx = await requireCompany();
@@ -51,6 +70,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <div className="hidden flex-1 overflow-y-auto px-3 lg:block">
           <SidebarNav items={items} />
+        </div>
+        <div className="hidden px-3 pb-3 lg:block">
+          <InstallApp />
         </div>
         <div className="hidden border-t border-slate-100 p-4 lg:block">
           <div className="truncate text-sm font-medium">{ctx.user.name}</div>
