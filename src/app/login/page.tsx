@@ -7,7 +7,7 @@ import { themeCssVars } from "@/lib/site-schema";
 import { LoginForm } from "./login-form";
 
 // O app instalável começa no login (o mesmo manifesto do painel).
-export const metadata: Metadata = { title: "Entrar", robots: { index: false }, manifest: "/api/pwa/manifest", appleWebApp: { capable: true, title: "OrçaFácil" }, icons: { apple: "/api/pwa/icon?size=180" } };
+export const metadata: Metadata = { title: "Entrar", robots: { index: false }, manifest: "/api/pwa/manifest", appleWebApp: { capable: true, title: "OrçaFácil" }, icons: { icon: "/api/pwa/icon?size=192", apple: "/api/pwa/icon?size=180" } };
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ erro?: string; empresa?: string; senha?: string }> }) {
   const s = await getSession();

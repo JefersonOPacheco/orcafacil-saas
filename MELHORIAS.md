@@ -24,3 +24,6 @@ A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozi
 - CPF/CNPJ, telefone e CEP formatados ao digitar, validados ao salvar e exibidos formatados (dados antigos convertidos).
 - Proposta com "O cliente compra o material": lista de compra separada, fora do total, com copiar e enviar pelo WhatsApp.
 - Link de acompanhamento da obra com etapas e fotos; expira X dias depois de concluída (configurável); fotos guardadas.
+- Margem (%) sobre materiais e frete por km (distância calculada pelo CEP + número da empresa e da obra, editável).
+- Prazo, dias de trabalho, horário e tipo de local obrigatórios antes de enviar; agenda mensal para gestor e dono com aviso de sobreposição.
+- Lista do cliente que compra o material vai sem preços; tirante (arame nº 10) contado por unidade.

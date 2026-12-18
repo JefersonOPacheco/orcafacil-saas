@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBudget, expandKit, packagesNeeded, parseMoneyToCents, parseDecimal } from "@/lib/calc";
+import { calculateBudget, freightFromKm, expandKit, packagesNeeded, parseMoneyToCents, parseDecimal } from "@/lib/calc";
 import { parseContent, parseTheme, themeCssVars } from "@/lib/site-schema";
 
 describe("consumo de material", () => {
@@ -85,5 +85,16 @@ describe("configuração do site", () => {
     expect(t.materialsCents).toBe(16000);
     expect(t.subtotalCents).toBe(50000);
     expect(t.totalCents).toBe(45000);
+  });
+
+  it("margem sobre materiais e frete", () => {
+    const t = calculateBudget({ unitPriceCents: 5000, quantity: 10, items: [{ name: "Placa", unitLabel: "un", quantity: 4, unitPriceCents: 4000 }], extraCents: 0, discountPercent: 0, materialsMarkupPercent: 25, freightCents: 3000 });
+    expect(t.items[0].unitPriceCents).toBe(5000);
+    expect(t.materialsCostCents).toBe(16000);
+    expect(t.materialsCents).toBe(20000);
+    expect(t.totalCents).toBe(50000 + 20000 + 3000);
+    const c = calculateBudget({ unitPriceCents: 5000, quantity: 10, items: [{ name: "Placa", unitLabel: "un", quantity: 4, unitPriceCents: 4000 }], extraCents: 0, discountPercent: 0, materialsMarkupPercent: 25, freightCents: 3000, materialsIncluded: false });
+    expect(c.totalCents).toBe(50000);
+    expect(freightFromKm(12.5, 2.4, true)).toBe(6000);
   });
 });

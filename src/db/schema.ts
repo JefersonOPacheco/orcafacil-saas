@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   index,
   customType,
+  doublePrecision,
 } from "drizzle-orm/pg-core";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
@@ -331,6 +332,20 @@ export type Address = {
   state?: string;
 };
 
+/** Prazo e condições do local — combinados antes de enviar a proposta e copiados para a obra. */
+function scheduleColumns() {
+  return {
+    startDate: text("start_date"),
+    endDate: text("end_date"),
+    /** Dias da semana em que a equipe trabalha (0 = domingo ... 6 = sábado). */
+    workDays: jsonb("work_days").$type<number[]>().notNull().default([1, 2, 3, 4, 5]),
+    workStart: text("work_start").notNull().default("08:00"),
+    workEnd: text("work_end").notNull().default("17:00"),
+    siteType: text("site_type").notNull().default(""),
+    siteNotes: text("site_notes").notNull().default(""),
+  };
+}
+
 export const budgetStatus = pgEnum("budget_status", [
   "REQUEST", // pedido vindo do site, ainda sem proposta
   "DRAFT", // rascunho
@@ -370,6 +385,14 @@ export const budgets = pgTable(
     materialsMode: text("materials_mode").$type<"INCLUDED" | "CLIENT">().notNull().default("INCLUDED"),
     /** Na lista de compra do cliente, mostrar o preço estimado de cada material. */
     materialsShowPrices: boolean("materials_show_prices").notNull().default(true),
+    /** Margem (%) aplicada sobre o custo dos materiais quando a empresa fornece. */
+    materialsMarkupPercent: numeric("materials_markup_percent", { precision: 6, scale: 2 }).notNull().default("0"),
+    /** Frete dos materiais (entra no total quando a empresa fornece o material). */
+    freightCents: integer("freight_cents").notNull().default(0),
+    freightKm: numeric("freight_km", { precision: 10, scale: 1 }),
+    /** Endereço de saída do material (padrão: o da empresa). */
+    freightOrigin: jsonb("freight_origin").$type<{ zip?: string; number?: string }>().notNull().default({}),
+    ...scheduleColumns(),
     extraCents: integer("extra_cents").notNull().default(0),
     extraLabel: text("extra_label").notNull().default("Custos adicionais"),
     discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
@@ -426,6 +449,8 @@ export const budgetItems = pgTable(
     unitLabel: text("unit_label").notNull().default("un"),
     quantity: numeric("quantity", { precision: 12, scale: 2 }).notNull(),
     unitPriceCents: integer("unit_price_cents").notNull(),
+    /** Custo unitário (antes da margem). Nulo em orçamentos antigos = igual ao preço. */
+    costCents: integer("cost_cents"),
     totalCents: integer("total_cents").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
   },
@@ -469,6 +494,11 @@ export const projects = pgTable(
     cancelReason: text("cancel_reason"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelledById: uuid("cancelled_by_id").references(() => users.id, { onDelete: "set null" }),
+    workDays: scheduleColumns().workDays,
+    workStart: scheduleColumns().workStart,
+    workEnd: scheduleColumns().workEnd,
+    siteType: scheduleColumns().siteType,
+    siteNotes: scheduleColumns().siteNotes,
     /** Quando a obra foi marcada como concluída — o link de acompanhamento expira contando daqui. */
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     /** Token do link de acompanhamento do cliente (/acompanhar/<token>). Só leitura; pode ser trocado. */
@@ -565,3 +595,14 @@ export const platformLeads = pgTable(
   },
   (t) => [index("platform_leads_created_idx").on(t.createdAt)],
 );
+
+
+/** Cache de endereços já localizados (CEP + número), para não repetir consultas externas. */
+export const geoCache = pgTable("geo_cache", {
+  key: text("key").primaryKey(),
+  lat: doublePrecision("lat").notNull(),
+  lon: doublePrecision("lon").notNull(),
+  label: text("label").notNull().default(""),
+  precision: text("precision").notNull().default("endereco"),
+  createdAt: createdAt(),
+});

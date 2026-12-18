@@ -38,7 +38,7 @@ async function main() {
         contact: { phone: "(11) 4000-0000", whatsapp: "11 99999-0000", email: "contato@prime.test", city: "São Paulo e região", hours: "Seg a sex, 8h às 18h", instagram: "https://instagram.com/drywallprime" },
         faq: { show: true, items: [{ q: "Vocês fazem a medição?", a: "Sim, a visita técnica é gratuita na capital." }, { q: "Quanto tempo leva?", a: "Um forro de 30 m² fica pronto em 2 a 3 dias." }] },
       },
-      business: { legalName: "Drywall Prime Ltda", document: "12.345.678/0001-90" },
+      business: { legalName: "Drywall Prime Ltda", document: "11.222.333/0001-81" },
     })
     .where(eq(schema.companySettings.companyId, companyId));
 

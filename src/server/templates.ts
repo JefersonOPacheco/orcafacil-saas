@@ -18,7 +18,7 @@ const MATERIALS: Mat[] = [
   { key: "tabica", name: "Tabica / cantoneira de borda", category: "Perfis", baseUnit: "m", packageSize: 3, packageLabel: "Barra 3 m", price: 15.9 },
   { key: "omega", name: "Perfil canaleta ômega", category: "Perfis", baseUnit: "m", packageSize: 3, packageLabel: "Barra 3 m", price: 14.9 },
   { key: "pendural", name: "Regulador / pendural para F530", category: "Acessórios", baseUnit: "un", packageSize: 1, packageLabel: "Unidade", price: 2.9 },
-  { key: "tirante", name: "Arame galvanizado nº 10 (tirante)", category: "Acessórios", baseUnit: "kg", packageSize: 1, packageLabel: "kg", price: 24.0 },
+  { key: "tirante", name: "Arame galvanizado nº 10 (tirante)", category: "Acessórios", baseUnit: "un", packageSize: 1, packageLabel: "Unidade", price: 1.9 },
   { key: "ta25", name: "Parafuso placa-metal TA 25 mm", category: "Fixação", baseUnit: "un", packageSize: 1000, packageLabel: "Caixa c/ 1000", price: 39.9 },
   { key: "lb13", name: "Parafuso metal-metal LB 13 mm", category: "Fixação", baseUnit: "un", packageSize: 500, packageLabel: "Caixa c/ 500", price: 28.9 },
   { key: "bucha", name: "Bucha 6 mm com parafuso", category: "Fixação", baseUnit: "un", packageSize: 100, packageLabel: "Pacote c/ 100", price: 18.9 },
@@ -144,7 +144,7 @@ const KITS: { name: string; description: string; service: string; rules: Rule[] 
       ["f530", 1.7, 10],
       ["tabica", 0.4, 10],
       ["pendural", 1.2, 5],
-      ["tirante", 0.08, 10],
+      ["tirante", 1.2, 5], // um tirante por pendural
       ["ta25", 16, 10],
       ["bucha", 1.3, 10],
       ["fita", 1.5, 10],

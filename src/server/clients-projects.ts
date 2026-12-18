@@ -150,6 +150,11 @@ const projectUpdateSchema = z.object({
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
   notes: z.string().trim().max(3000).default(""),
+  workDays: z.array(z.number().int().min(0).max(6)).min(1, "Escolha ao menos um dia de trabalho").max(7).optional(),
+  workStart: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  workEnd: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional(),
+  siteType: z.string().trim().max(40).optional(),
+  siteNotes: z.string().trim().max(600).optional(),
   cancelReason: z.string().trim().max(1000).optional(),
   stages: z.array(z.object({ id: z.string().uuid().optional(), name: z.string().trim().min(1).max(100), description: z.string().trim().max(300).default(""), done: z.boolean().default(false) })).max(60),
 });
@@ -158,6 +163,8 @@ export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
   if (!canManageProjects(ctx)) throw new ActionError("Somente gestores editam obras.");
   const current = await assertProject(ctx, id);
   const input = projectUpdateSchema.parse(raw);
+  if (input.startDate && input.endDate && input.endDate < input.startDate) throw new ActionError("O término previsto não pode ser antes do início.");
+  if (input.workDays) input.workDays = [...new Set(input.workDays)].sort();
   // Cancelar exige justificativa; reativar limpa o cancelamento (a justificativa antiga fica na auditoria).
   let cancel: { cancelReason: string | null; cancelledAt: Date | null; cancelledById: string | null } | Record<string, never> = {};
   if (input.status === "CANCELLED" && current.status !== "CANCELLED") {

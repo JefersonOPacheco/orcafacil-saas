@@ -20,5 +20,13 @@ export async function loadEditorData(ctx: CompanyCtx) {
     members: members.map((m) => ({ id: m.id, name: m.name })),
     maxDiscount: settings.business.maxDiscountCollaborator,
     defaultValidity: settings.business.validityDays,
+    planning: {
+      markupDefault: settings.business.materialsMarkupPercent,
+      freightPerKm: settings.business.freightPerKm,
+      freightRoundTrip: settings.business.freightRoundTrip,
+      companyAddress: settings.business.address,
+      canSeeAgenda: ctx.role !== "COLLABORATOR",
+      isOwner: ctx.role === "OWNER",
+    },
   };
 }

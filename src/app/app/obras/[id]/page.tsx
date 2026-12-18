@@ -8,6 +8,7 @@ import { ProjectEditor } from "@/components/project-editor";
 import { toggleStageAction } from "@/actions/projects";
 import { formatMoney } from "@/lib/calc";
 import { PROJECT_STATUS } from "@/lib/budget-status";
+import { describeDays } from "@/lib/schedule";
 import { getProjectTracking, MAX_PHOTOS_PER_PROJECT } from "@/server/tracking";
 import { ProjectPhotos, TrackLink } from "@/components/project-photos";
 
@@ -117,6 +118,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                 startDate: p.startDate,
                 endDate: p.endDate,
                 notes: p.notes,
+                workDays: p.workDays,
+                workStart: p.workStart,
+                workEnd: p.workEnd,
+                siteType: p.siteType,
+                siteNotes: p.siteNotes,
                 stages: p.stages.map((s) => ({ id: s.id, name: s.name, description: s.description, done: s.done })),
               }}
             />
@@ -124,6 +130,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <dl className="space-y-2 text-sm">
               <div>Início: {p.startDate ? formatDate(p.startDate + "T12:00:00") : "—"}</div>
               <div>Previsão: {p.endDate ? formatDate(p.endDate + "T12:00:00") : "—"}</div>
+              <div>Dias: {describeDays(p.workDays)} · {p.workStart} às {p.workEnd}</div>
+              {p.siteType && <div>Local: {p.siteType}</div>}
+              {p.siteNotes && <p className="whitespace-pre-line text-slate-600">{p.siteNotes}</p>}
               {p.notes && <p className="whitespace-pre-line text-slate-600">{p.notes}</p>}
             </dl>
           )}

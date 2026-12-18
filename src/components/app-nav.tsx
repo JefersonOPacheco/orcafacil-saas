@@ -10,6 +10,7 @@ export type NavItem = { href: string; label: string; icon: string; badge?: numbe
 
 const ICONS: Record<string, string> = {
   home: "M3 12l9-9 9 9M5 10v10h5v-6h4v6h5V10",
+  calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2",
   doc: "M7 3h7l5 5v13H7zM14 3v5h5M9 13h6M9 17h6",
   users: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3 3 0 100-6 3 3 0 000 6zM22 19v-1a4 4 0 00-3-3.9M16 4.1a3 3 0 010 5.8",
   build: "M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6",

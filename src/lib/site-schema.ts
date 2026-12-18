@@ -143,6 +143,27 @@ export const businessSchema = z.object({
   maxDiscountCollaborator: z.coerce.number().min(0).max(100).default(10),
   /** Por quantos dias o link de acompanhamento continua aberto depois que a obra é concluída. */
   trackLinkDays: z.coerce.number().int().min(1).max(365).default(30),
+  /** Endereço da empresa — ponto de saída do material para calcular o frete. */
+  address: z
+    .object({
+      zip: text(12),
+      street: text(160),
+      number: text(20),
+      complement: text(80),
+      district: text(80),
+      city: text(80),
+      state: text(2),
+    })
+    .default({})
+    .catch({ zip: "", street: "", number: "", complement: "", district: "", city: "", state: "" }),
+  /** Frete: valor por km rodado, em reais. 0 = não calcula. */
+  freightPerKm: z.coerce.number().min(0).max(1000).default(0).catch(0),
+  /** Cobra a volta do caminhão também (km × 2). */
+  freightRoundTrip: z.boolean().default(true).catch(true),
+  /** Margem padrão (%) sobre o custo dos materiais. */
+  materialsMarkupPercent: z.coerce.number().min(0).max(500).default(0).catch(0),
+  /** Quantas obras a equipe toca ao mesmo tempo — a agenda avisa quando passa disso. */
+  maxConcurrentProjects: z.coerce.number().int().min(1).max(50).default(2).catch(2),
   paymentTerms: text(1000, "50% na aprovação e 50% na entrega."),
   proposalTerms: text(2000, "Valores válidos pelo prazo indicado. Serviços não descritos nesta proposta serão orçados à parte."),
 });

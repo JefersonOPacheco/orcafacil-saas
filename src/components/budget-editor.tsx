@@ -1,8 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { calculateBudget, centsToInput, expandKit, formatMoney, formatNumber, parseDecimal, parseMoneyToCents, unitShort, type KitRule } from "@/lib/calc";
+import { calculateBudget, centsToInput, expandKit, formatMoney, formatNumber, freightFromKm, parseDecimal, parseMoneyToCents, unitShort, type KitRule } from "@/lib/calc";
+import { checkPeriodAction, distanceAction } from "@/actions/planning";
+import { SITE_TYPES } from "@/lib/schedule";
 import { saveBudgetAction } from "@/actions/budgets";
 import { searchClientsAction } from "@/actions/clients";
 import { cn } from "./ui";
@@ -26,13 +29,34 @@ export type EditorInitial = {
   extraLabel?: string;
   discountPercent?: number;
   materialsMode?: "INCLUDED" | "CLIENT";
-  materialsShowPrices?: boolean;
+  materialsMarkupPercent?: number;
+  freightCents?: number;
+  freightKm?: number | null;
+  freightOrigin?: { zip?: string; number?: string };
+  startDate?: string | null;
+  endDate?: string | null;
+  workDays?: number[];
+  workStart?: string;
+  workEnd?: string;
+  siteType?: string;
+  siteNotes?: string;
   validityDays?: number;
   notes?: string;
   address?: Address;
   assignedToId?: string | null;
   requestMessage?: string;
 };
+
+export type Planning = {
+  markupDefault: number;
+  freightPerKm: number;
+  freightRoundTrip: boolean;
+  companyAddress: Address & { zip: string; number: string };
+  canSeeAgenda: boolean;
+  isOwner: boolean;
+};
+
+const WEEK = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
 let seq = 0;
 const key = () => `i${++seq}`;
@@ -46,6 +70,7 @@ export function BudgetEditor({
   maxDiscount,
   members,
   defaultValidity,
+  planning,
 }: {
   services: Service[];
   materials: Material[];
@@ -55,6 +80,7 @@ export function BudgetEditor({
   maxDiscount: number;
   members: { id: string; name: string }[];
   defaultValidity: number;
+  planning: Planning;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -91,8 +117,70 @@ export function BudgetEditor({
   const [notes, setNotes] = useState(initial.notes ?? "");
   const [assignedToId, setAssignedToId] = useState(initial.assignedToId ?? "");
   const [materialsMode, setMaterialsMode] = useState<"INCLUDED" | "CLIENT">(initial.materialsMode ?? "INCLUDED");
-  const [showPrices, setShowPrices] = useState(initial.materialsShowPrices ?? true);
   const clientBuys = materialsMode === "CLIENT";
+  const [markup, setMarkup] = useState(String(initial.materialsMarkupPercent ?? (initial.id ? 0 : planning.markupDefault)).replace(".", ","));
+  const [freightKm, setFreightKm] = useState(initial.freightKm != null ? String(initial.freightKm).replace(".", ",") : "");
+  const [freight, setFreight] = useState(initial.freightCents ? centsToInput(initial.freightCents) : "");
+  const ca = planning.companyAddress;
+  const [origin, setOrigin] = useState<{ zip: string; number: string }>({
+    zip: initial.freightOrigin?.zip || ca.zip || "",
+    number: initial.freightOrigin?.number || ca.number || "",
+  });
+  const [editOrigin, setEditOrigin] = useState(!ca.zip);
+  const [distMsg, setDistMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [distPending, setDistPending] = useState(false);
+
+  // Prazo e local
+  const [startDate, setStartDate] = useState(initial.startDate ?? "");
+  const [endDate, setEndDate] = useState(initial.endDate ?? "");
+  const [workDays, setWorkDays] = useState<number[]>(initial.workDays ?? [1, 2, 3, 4, 5]);
+  const [workStart, setWorkStart] = useState(initial.workStart ?? "08:00");
+  const [workEnd, setWorkEnd] = useState(initial.workEnd ?? "17:00");
+  const [siteType, setSiteType] = useState(initial.siteType ?? "");
+  const [siteNotes, setSiteNotes] = useState(initial.siteNotes ?? "");
+  const [period, setPeriod] = useState<Awaited<ReturnType<typeof checkPeriodAction>>>(null);
+  useEffect(() => {
+    if (!startDate || !endDate || endDate < startDate) {
+      setPeriod(null);
+      return;
+    }
+    let alive = true;
+    const t = setTimeout(async () => {
+      const r = await checkPeriodAction({ startDate, endDate, workDays, budgetId: initial.id }).catch(() => null);
+      if (alive) setPeriod(r);
+    }, 300);
+    return () => {
+      alive = false;
+      clearTimeout(t);
+    };
+  }, [startDate, endDate, workDays, initial.id]);
+
+  function kmChanged(v: string) {
+    setFreightKm(v);
+    const cents = freightFromKm(parseDecimal(v), planning.freightPerKm, planning.freightRoundTrip);
+    if (cents > 0) setFreight(centsToInput(cents));
+  }
+
+  async function calcDistance() {
+    setDistMsg(null);
+    if ((origin.zip ?? "").replace(/\D/g, "").length !== 8) return setDistMsg({ ok: false, text: "Informe o CEP de saída do material." });
+    if ((address.zip ?? "").replace(/\D/g, "").length !== 8 && !address.city) return setDistMsg({ ok: false, text: "Preencha o CEP e o número da obra (seção 2)." });
+    setDistPending(true);
+    try {
+      const sameOrigin = origin.zip === ca.zip && origin.number === ca.number;
+      const r = await distanceAction({
+        from: sameOrigin ? { zip: ca.zip, number: ca.number, street: ca.street, city: ca.city, state: ca.state } : origin,
+        to: { zip: address.zip, number: address.number, street: address.street, city: address.city, state: address.state },
+      });
+      if (!r.ok) return setDistMsg({ ok: false, text: r.error });
+      kmChanged(String(r.km).replace(".", ","));
+      setDistMsg({ ok: true, text: `${formatNumber(r.km)} km de ida${r.note ? ` (${r.note})` : ""}.` });
+    } catch {
+      setDistMsg({ ok: false, text: "Não foi possível calcular agora. Digite os km." });
+    } finally {
+      setDistPending(false);
+    }
+  }
 
   const totals = useMemo(
     () =>
@@ -103,8 +191,10 @@ export function BudgetEditor({
         extraCents: parseMoneyToCents(extra),
         discountPercent: parseDecimal(discount),
         materialsIncluded: materialsMode === "INCLUDED",
+        materialsMarkupPercent: parseDecimal(markup),
+        freightCents: parseMoneyToCents(freight),
       }),
-    [service, qty, items, extra, discount, materialsMode],
+    [service, qty, items, extra, discount, materialsMode, markup, freight],
   );
 
   const serviceKits = kits.filter((k) => !k.serviceId || k.serviceId === serviceId);
@@ -182,6 +272,8 @@ export function BudgetEditor({
     if (!serviceId) return setError("Escolha o serviço.");
     if (!(qty > 0)) return setError("Informe a quantidade (ex.: metragem).");
     if (discountTooHigh) return setError(`Desconto máximo para colaboradores: ${maxDiscount}%.`);
+    if (startDate && endDate && endDate < startDate) return setError("O término previsto não pode ser antes do início.");
+    if (!workDays.length) return setError("Escolha ao menos um dia de trabalho.");
     const payload = {
       id: initial.id,
       clientId: clientMode === "existing" ? client?.id : undefined,
@@ -199,7 +291,17 @@ export function BudgetEditor({
       extraLabel,
       discountPercent: parseDecimal(discount),
       materialsMode,
-      materialsShowPrices: showPrices,
+      materialsMarkupPercent: parseDecimal(markup),
+      freightCents: clientBuys ? 0 : parseMoneyToCents(freight),
+      freightKm: clientBuys || !freightKm.trim() ? null : parseDecimal(freightKm),
+      freightOrigin: origin,
+      startDate: startDate || null,
+      endDate: endDate || null,
+      workDays,
+      workStart,
+      workEnd,
+      siteType,
+      siteNotes,
       validityDays: Number(validity) || defaultValidity,
       notes,
       address,
@@ -307,11 +409,7 @@ export function BudgetEditor({
             </div>
             {clientBuys && (
               <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                Monte a lista normalmente (kits, catálogo ou itens avulsos). Ela aparece na proposta como <strong>“Lista de materiais para comprar”</strong>, fora do total, e o cliente pode copiar ou mandar para a loja pelo WhatsApp.
-                <label className="mt-2 flex items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4" checked={showPrices} onChange={(e) => setShowPrices(e.target.checked)} />
-                  Mostrar o preço estimado de cada material
-                </label>
+                Monte a lista normalmente (kits, catálogo ou itens avulsos). Ela aparece na proposta como <strong>“Lista de materiais para comprar”</strong>, só com o material e a quantidade (sem preços), e o cliente pode copiar ou mandar para a loja pelo WhatsApp.
               </div>
             )}
           </fieldset>
@@ -344,8 +442,8 @@ export function BudgetEditor({
                   <tr>
                     <th>Item</th>
                     <th className="w-24">Qtd</th>
-                    <th className="w-32">Preço un.</th>
-                    <th className="w-28 text-right">Total</th>
+                    <th className="w-32">{clientBuys ? "Preço ref." : "Custo un."}</th>
+                    <th className="w-28 text-right">{!clientBuys && parseDecimal(markup) > 0 ? "Total c/ margem" : "Total"}</th>
                     <th className="w-10" />
                   </tr>
                 </thead>
@@ -430,9 +528,154 @@ export function BudgetEditor({
               </div>
             </div>
           </div>
+          {!clientBuys && (
+            <div className="mt-5 grid gap-4 border-t border-slate-100 pt-5">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Input
+                  label="Margem sobre materiais (%)"
+                  value={markup}
+                  onChange={setMarkup}
+                  inputMode="decimal"
+                  placeholder="0"
+                  hint={`Padrão da empresa: ${formatNumber(planning.markupDefault)}%. O cliente vê só o preço final.`}
+                />
+                <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 sm:col-span-2">
+                  <div className="text-xs font-medium uppercase tracking-wide text-emerald-700">Só para você</div>
+                  Custo dos materiais <strong>{formatMoney(totals.materialsCostCents)}</strong> · vendido por <strong>{formatMoney(totals.materialsCents)}</strong> · lucro{" "}
+                  <strong>{formatMoney(totals.materialsCents - totals.materialsCostCents)}</strong>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-2 text-sm font-semibold text-slate-800">Frete dos materiais</div>
+                <div className="rounded-lg bg-slate-50 p-3 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-slate-600">
+                      Saída:{" "}
+                      {editOrigin ? (
+                        <span className="text-slate-500">informe abaixo</span>
+                      ) : (
+                        <strong className="text-slate-800">
+                          {[ca.street, ca.number].filter(Boolean).join(", ") || `CEP ${ca.zip}`}
+                          {ca.city ? ` — ${ca.city}` : ""}
+                        </strong>
+                      )}
+                    </span>
+                    {!editOrigin && (
+                      <button type="button" className="text-xs text-brand underline" onClick={() => setEditOrigin(true)}>
+                        Sair de outro endereço
+                      </button>
+                    )}
+                  </div>
+                  {editOrigin && (
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                      <label className="col-span-2 block">
+                        <span className="label">CEP de saída</span>
+                        <MaskedInput mask="cep" value={origin.zip} onValue={(v) => setOrigin({ ...origin, zip: v })} />
+                      </label>
+                      <Input label="Número" value={origin.number} onChange={(v) => setOrigin({ ...origin, number: v })} />
+                      {!ca.zip && (
+                        <p className="col-span-3 text-xs text-slate-500">
+                          Dica: {planning.isOwner ? <Link className="text-brand underline" href="/app/empresa">cadastre o endereço da empresa</Link> : "peça ao administrador para cadastrar o endereço da empresa"} para não precisar digitar sempre.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                  <div className="mt-1 text-slate-600">
+                    Destino: <strong className="text-slate-800">{[address.street, address.number, address.city].filter(Boolean).join(", ") || "endereço da obra (seção 2)"}</strong>
+                  </div>
+                </div>
+                <div className="mt-3 grid items-end gap-3 sm:grid-cols-3">
+                  <Input label="Distância (km, só ida)" value={freightKm} onChange={kmChanged} inputMode="decimal" placeholder="0" />
+                  <Input label="Valor do frete (R$)" value={freight} onChange={setFreight} inputMode="decimal" placeholder="0,00" />
+                  <button type="button" className="btn-secondary" onClick={calcDistance} disabled={distPending}>
+                    {distPending ? "Calculando..." : "📍 Calcular distância"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">
+                  {planning.freightPerKm > 0
+                    ? `${formatMoney(Math.round(planning.freightPerKm * 100))} por km${planning.freightRoundTrip ? ", ida e volta" : ""}. O valor do frete pode ser ajustado à mão.`
+                    : "Sem valor por km cadastrado: digite o frete à mão" + (planning.isOwner ? " ou configure em Configurações da empresa." : ".")}
+                </p>
+                {distMsg && <p className={cn("mt-1 text-sm", distMsg.ok ? "text-emerald-700" : "text-red-600")}>{distMsg.text}</p>}
+              </div>
+            </div>
+          )}
         </Section>
 
-        <Section title="5. Ajustes e observações">
+        <Section title="5. Prazo e local da obra">
+          <p className="-mt-2 mb-4 text-sm text-slate-500">Combine com o cliente antes de enviar: aparece na proposta e vira a agenda da obra.</p>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input label="Início previsto *" type="date" value={startDate} onChange={setStartDate} />
+            <Input label="Término previsto *" type="date" value={endDate} onChange={setEndDate} min={startDate || undefined} />
+          </div>
+          {period && (
+            <div
+              className={cn(
+                "mt-3 rounded-lg px-3 py-2 text-sm",
+                period.full > 0 ? "bg-red-50 text-red-800" : period.busy > 0 || period.proposals > 0 ? "bg-amber-50 text-amber-900" : "bg-emerald-50 text-emerald-800",
+              )}
+            >
+              {period.full > 0
+                ? `Atenção: em ${period.full} de ${period.workingDays} dias de trabalho a equipe já está no limite de ${period.capacity} obras ao mesmo tempo.`
+                : period.busy > 0
+                  ? `Em ${period.busy} de ${period.workingDays} dias já há outra obra acontecendo (limite: ${period.capacity}).`
+                  : `Agenda livre nesse período (${period.workingDays} dias de trabalho).`}
+              {period.proposals > 0 && ` Há propostas enviadas que também usam ${period.proposals === 1 ? "1 desses dias" : `${period.proposals} desses dias`}.`}{" "}
+              {planning.canSeeAgenda && (
+                <a href={`/app/agenda?mes=${startDate.slice(0, 7)}`} target="_blank" rel="noopener" className="font-medium underline">
+                  Ver agenda
+                </a>
+              )}
+            </div>
+          )}
+          <div className="mt-4">
+            <span className="label">Dias de trabalho na obra</span>
+            <div className="flex flex-wrap gap-2">
+              {WEEK.map((d, i) => {
+                const on = workDays.includes(i);
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setWorkDays(on ? workDays.filter((x) => x !== i) : [...workDays, i].sort())}
+                    className={cn("min-w-12 rounded-lg border px-3 py-2 text-sm font-medium", on ? "border-brand bg-brand text-brand-contrast" : "border-slate-200 bg-white text-slate-600 hover:border-slate-300")}
+                  >
+                    {d}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <Input label="Horário: das" type="time" value={workStart} onChange={setWorkStart} />
+            <Input label="até" type="time" value={workEnd} onChange={setWorkEnd} />
+            <label className="block">
+              <span className="label">Tipo de local</span>
+              <select className="input" value={siteType} onChange={(e) => setSiteType(e.target.value)}>
+                <option value="">Escolha…</option>
+                {[...new Set([...SITE_TYPES, ...(siteType ? [siteType] : [])])].map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <label className="mt-4 block">
+            <span className="label">Regras e acesso ao local</span>
+            <textarea
+              className="input min-h-20"
+              value={siteNotes}
+              maxLength={600}
+              onChange={(e) => setSiteNotes(e.target.value)}
+              placeholder="Ex.: condomínio permite barulho das 9h às 17h; cadastrar a equipe na portaria; usar o elevador de serviço; vaga para descarga."
+            />
+          </label>
+        </Section>
+
+        <Section title="6. Ajustes e observações">
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label="Descrição do custo adicional" value={extraLabel} onChange={setExtraLabel} placeholder="Ex.: frete, caçamba" />
             <Input label="Valor adicional (R$)" value={extra} onChange={setExtra} inputMode="decimal" placeholder="0,00" />
@@ -477,6 +720,7 @@ export function BudgetEditor({
             ) : (
               <Row label={`Materiais (${items.length})`} value={formatMoney(totals.materialsCents)} />
             )}
+            {totals.freightCents > 0 && <Row label="Frete dos materiais" value={formatMoney(totals.freightCents)} />}
             {totals.extraCents > 0 && <Row label={extraLabel || "Adicional"} value={formatMoney(totals.extraCents)} />}
             <Row label="Subtotal" value={formatMoney(totals.subtotalCents)} strong />
             {totals.discountCents > 0 && <Row label={`Desconto (${formatNumber(parseDecimal(discount))}%)`} value={`− ${formatMoney(totals.discountCents)}`} className="text-emerald-700" />}
@@ -492,9 +736,13 @@ export function BudgetEditor({
           )}
           {clientBuys && items.length > 0 && (
             <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              Lista de compra do cliente: {items.length} {items.length === 1 ? "item" : "itens"}, cerca de <strong>{formatMoney(totals.materialsCents)}</strong> (não somado).
+              Lista de compra do cliente: {items.length} {items.length === 1 ? "item" : "itens"} (vai sem preços). Referência interna: cerca de {formatMoney(totals.materialsCents)}.
             </p>
           )}
+          {!clientBuys && totals.materialsCents > totals.materialsCostCents && (
+            <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Lucro nos materiais: {formatMoney(totals.materialsCents - totals.materialsCostCents)} (o cliente não vê).</p>
+          )}
+          {(!startDate || !endDate) && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Falta combinar o início e o término previstos (seção 5) para poder enviar ao cliente.</p>}
           {error && (
             <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
               {error}

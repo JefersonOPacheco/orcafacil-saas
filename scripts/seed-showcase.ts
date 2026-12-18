@@ -46,7 +46,7 @@ async function main() {
   const P = ctx(companyId, pedro, "COLLABORATOR", "Pedro Alves");
 
   await saveTheme(O, { primary: "#0f766e", accent: "#fbbf24", dark: "#042f2e", font: "moderna", headingFont: "moderna", radius: "suave", heroOverlay: 55 });
-  await saveBusiness(O, { legalName: "Silva Drywall e Gesso Ltda", document: "12.345.678/0001-90", validityDays: 15, maxDiscountCollaborator: 8, paymentTerms: "40% na aprovação, 60% na entrega. Pix ou cartão em até 6x.", proposalTerms: "Valores válidos pelo prazo indicado. Serviços não descritos serão orçados à parte. Garantia de 1 ano para a mão de obra." });
+  await saveBusiness(O, { legalName: "Silva Drywall e Gesso Ltda", document: "11.222.333/0001-81", validityDays: 15, maxDiscountCollaborator: 8, paymentTerms: "40% na aprovação, 60% na entrega. Pix ou cartão em até 6x.", proposalTerms: "Valores válidos pelo prazo indicado. Serviços não descritos serão orçados à parte. Garantia de 1 ano para a mão de obra." });
   await saveContent(O, {
     seo: { title: "Silva Drywall — Forros, paredes e gesso em São Paulo", description: "Forros, paredes e revestimentos em drywall com preço claro por m². Peça seu orçamento online." },
     hero: { badge: "Atendemos toda a Grande São Paulo", title: "Forros e paredes de drywall sem sujeira e sem surpresa no preço", subtitle: "Equipe própria, obra limpa e proposta detalhada em até 24 horas. Você aprova pelo celular.", ctaPrimary: "Pedir orçamento grátis", ctaSecondary: "Ver serviços", highlights: ["Orçamento em 24h", "Garantia de 1 ano", "Parcela em 6x"] },

@@ -30,6 +30,7 @@ import { listCompanies } from "@/server/platform";
 import { createMember as createMember2, deleteDepartment, listDepartments, listTeam, saveDepartment, updateMember } from "@/server/team";
 
 const SIG = "data:image/png;base64,iVBORw0KGgo=";
+const SCHED = { startDate: "2027-01-11", endDate: "2027-01-22" };
 let A: { owner: CompanyCtx; manager: CompanyCtx; collab: CompanyCtx; other: CompanyCtx };
 let B: { owner: CompanyCtx };
 
@@ -70,7 +71,7 @@ async function draftFor(ctx: CompanyCtx, area = 40) {
   const kits = await listKits(ctx.companyId);
   const kit = kits.find((k) => k.name.startsWith("Parede simples"))!;
   const items = expandKit(area, kit.rules);
-  return saveBudget(ctx, {
+  return saveBudget(ctx, { ...SCHED,
     newClient: { name: "Cliente Teste", email: "cli@teste.com", phone: "11999990000" },
     serviceId: svc.id,
     quantity: area,
@@ -110,7 +111,7 @@ describe("fluxo do orçamento", () => {
 
     const services = await listServices(A.owner.companyId);
     const svc = services.find((s) => s.name.startsWith("Parede"))!;
-    await saveBudget(A.collab, { id, clientId: b1!.clientId, serviceId: svc.id, quantity: 40, items: b1!.items, discountPercent: 0 });
+    await saveBudget(A.collab, { ...SCHED, id, clientId: b1!.clientId, serviceId: svc.id, quantity: 40, items: b1!.items, discountPercent: 0 });
     await submitForApproval(A.collab, id);
     await approveBudget(A.manager, id);
     const { token } = await sendBudget(A.manager, id);
@@ -144,7 +145,7 @@ describe("fluxo do orçamento", () => {
   it("preço vem do catálogo, não do navegador", async () => {
     const services = await listServices(A.owner.companyId);
     const mats = await listMaterials(A.owner.companyId);
-    const { id } = await saveBudget(A.collab, {
+    const { id } = await saveBudget(A.collab, { ...SCHED,
       newClient: { name: "Malicioso" },
       serviceId: services[0].id,
       quantity: 10,
@@ -197,7 +198,7 @@ describe("visibilidade e isolamento", () => {
 
   it("numeração é independente por empresa", async () => {
     const services = await listServices(B.owner.companyId);
-    const { id } = await saveBudget(B.owner, { newClient: { name: "Cliente B" }, serviceId: services[0].id, quantity: 5 });
+    const { id } = await saveBudget(B.owner, { ...SCHED, newClient: { name: "Cliente B" }, serviceId: services[0].id, quantity: 5 });
     expect((await getBudget(B.owner, id))!.number).toBe(1);
   });
 });
@@ -393,7 +394,7 @@ describe("esqueci minha senha", () => {
 describe("visualização da proposta e vencimentos", () => {
   it("conta a abertura pelo cliente, ignora a própria empresa e lista o que vence", async () => {
     const services = await listServices(A.owner.companyId);
-    const { id } = await saveBudget(A.manager, { newClient: { name: "Cliente Visto", phone: "11988887777" }, serviceId: services[0].id, quantity: 10, validityDays: 2 });
+    const { id } = await saveBudget(A.manager, { ...SCHED, newClient: { name: "Cliente Visto", phone: "11988887777" }, serviceId: services[0].id, quantity: 10, validityDays: 2 });
     const { token } = await sendBudget(A.manager, id);
     await recordProposalView(token, A.owner.companyId); // alguém da empresa abrindo
     expect((await getBudget(A.manager, id))!.viewCount).toBe(0);
@@ -439,7 +440,7 @@ describe("material por conta do cliente", () => {
     const svc = services.find((s) => s.name.startsWith("Parede"))!;
     const kit = (await listKits(A.owner.companyId)).find((k) => k.name.startsWith("Parede simples"))!;
     const items = expandKit(20, kit.rules);
-    const { id } = await saveBudget(A.owner, { newClient: { name: "Compra Material" }, serviceId: svc.id, quantity: 20, items, materialsMode: "CLIENT", materialsShowPrices: false });
+    const { id } = await saveBudget(A.owner, { ...SCHED, newClient: { name: "Compra Material" }, serviceId: svc.id, quantity: 20, items, materialsMode: "CLIENT", materialsShowPrices: false });
     const bud = await getBudget(A.owner, id);
     expect(bud!.materialsMode).toBe("CLIENT");
     expect(bud!.materialsShowPrices).toBe(false);
@@ -511,5 +512,81 @@ describe("acompanhamento da obra", () => {
     expect(await getPublicTracking(t)).toBeNull();
     await deletePhoto(A.manager, proj!.id, photo.id);
     expect(await photoForCompany(A.manager, photo.id, true)).toBeNull();
+  });
+});
+
+describe("margem, frete, prazo e agenda", () => {
+  it("margem sobre materiais, frete no total e prazo obrigatório para enviar", async () => {
+    const { saveBusiness } = await import("@/server/settings");
+    const { getSettings } = await import("@/server/settings");
+    const cur = (await getSettings(A.owner.companyId)).business;
+    await saveBusiness(A.owner, { ...cur, materialsMarkupPercent: 20, freightPerKm: 2.5, freightRoundTrip: true, maxConcurrentProjects: 1, address: { zip: "01310-100", number: "1000" } });
+    const services = await listServices(A.owner.companyId);
+    const svc = services.find((s) => s.name.startsWith("Parede"))!;
+    const kit = (await listKits(A.owner.companyId)).find((k) => k.name.startsWith("Parede simples"))!;
+    const items = expandKit(10, kit.rules);
+    const costTotal = items.reduce((s, i) => s + Math.round(i.quantity * i.unitPriceCents), 0);
+    // sem prazo: salva, mas não envia
+    const { id } = await saveBudget(A.owner, { newClient: { name: "Cliente Margem" }, serviceId: svc.id, quantity: 10, items, freightCents: 5000, freightKm: 10 });
+    let bud = await getBudget(A.owner, id);
+    expect(bud!.materialsMarkupPercent).toBe(20);
+    expect(bud!.items[0].costCents).toBe(items[0].unitPriceCents);
+    expect(bud!.items[0].unitPriceCents).toBe(Math.round(items[0].unitPriceCents * 1.2));
+    expect(bud!.freightCents).toBe(5000);
+    expect(bud!.totalCents).toBe(bud!.serviceCents + bud!.materialsCents + 5000);
+    expect(bud!.materialsCents).toBeGreaterThan(costTotal);
+    await expect(sendBudget(A.owner, id)).rejects.toThrow(/início e o término/);
+    // colaborador não baixa a margem
+    await expect(saveBudget(A.collab, { ...SCHED, newClient: { name: "Margem baixa" }, serviceId: svc.id, quantity: 10, items, materialsMarkupPercent: 5 })).rejects.toThrow(/margem/i);
+    // término antes do início
+    await expect(saveBudget(A.owner, { newClient: { name: "Datas" }, serviceId: svc.id, quantity: 10, startDate: "2027-02-10", endDate: "2027-02-01" })).rejects.toThrow(/término/);
+
+    await saveBudget(A.owner, { id, clientId: bud!.clientId, serviceId: svc.id, quantity: 10, items, freightCents: 5000, startDate: "2027-03-01", endDate: "2027-03-12", workDays: [1, 2, 3, 4, 5, 6], workStart: "09:00", workEnd: "17:00", siteType: "Apartamento", siteNotes: "Elevador de serviço" });
+    const { token } = await sendBudget(A.owner, id);
+    await signBudget(token, { name: "Cliente Margem", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    bud = await getBudget(A.owner, id);
+    const proj = await getProject(A.owner, bud!.projectId!);
+    expect(proj!.startDate).toBe("2027-03-01");
+    expect(proj!.workDays).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(proj!.siteType).toBe("Apartamento");
+
+    // agenda: outra proposta no mesmo período passa do limite (1 obra por dia)
+    const { checkPeriod, loadAgenda } = await import("@/server/agenda");
+    const r = await checkPeriod(A.owner, { startDate: "2027-03-08", endDate: "2027-03-09", workDays: [1, 2] });
+    expect(r!.full).toBe(2);
+    const free = await checkPeriod(A.owner, { startDate: "2027-03-13", endDate: "2027-03-14", workDays: [0] });
+    expect(free!.full).toBe(0);
+    const { byDay } = await loadAgenda(A.owner.companyId, "2027-03-01", "2027-03-31");
+    expect(byDay.get("2027-03-06")?.length).toBe(1); // sábado é dia de trabalho
+    expect(byDay.get("2027-03-07")).toBeUndefined(); // domingo não
+    // B não vê a agenda de A
+    const other = await loadAgenda(B.owner.companyId, "2027-03-01", "2027-03-31");
+    expect(other.items.length).toBe(0);
+  });
+
+  it("distância para o frete (serviços externos simulados)", async () => {
+    const { distanceKm } = await import("@/server/geo");
+    const real = globalThis.fetch;
+    globalThis.fetch = (async (url: string) => {
+      const u = String(url);
+      const json = (o: unknown) => new Response(JSON.stringify(o), { status: 200 });
+      if (u.includes("viacep")) return json(u.includes("01310100") ? { logradouro: "Avenida Paulista", localidade: "São Paulo", uf: "SP" } : { logradouro: "Rua Augusta", localidade: "São Paulo", uf: "SP" });
+      if (u.includes("nominatim")) return json([u.includes("Paulista") ? { lat: "-23.5614", lon: "-46.6559", display_name: "Paulista" } : { lat: "-23.5534", lon: "-46.6588", display_name: "Augusta" }]);
+      if (u.includes("osrm")) return json({ code: "Ok", routes: [{ distance: 2345 }] });
+      return new Response("{}", { status: 404 });
+    }) as typeof fetch;
+    try {
+      const r = await distanceKm({ zip: "01310-100", number: "1000" }, { zip: "01305-000", number: "50" });
+      expect(r).toMatchObject({ ok: true, km: 2.3, method: "rota" });
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
+
+  it("tirante do catálogo é por unidade", async () => {
+    const mats = await listMaterials(A.owner.companyId);
+    const t = mats.find((m) => m.name.startsWith("Arame galvanizado"))!;
+    expect(t.baseUnit).toBe("un");
+    expect(t.packageLabel).toBe("Unidade");
   });
 });

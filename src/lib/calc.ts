@@ -37,17 +37,29 @@ export type BudgetInput = {
   discountPercent: number;
   /** false = o cliente compra o material: a lista continua calculada, mas fica fora do total. */
   materialsIncluded?: boolean;
+  /** Margem (%) sobre o custo dos materiais: os preços dos itens são custo; o cliente vê custo + margem. */
+  materialsMarkupPercent?: number;
+  /** Frete dos materiais, em centavos (só conta quando a empresa fornece o material). */
+  freightCents?: number;
 };
 
 export type BudgetTotals = {
   serviceCents: number;
   materialsCents: number;
+  /** Custo dos materiais (sem a margem). */
+  materialsCostCents: number;
+  freightCents: number;
   extraCents: number;
   subtotalCents: number;
   discountCents: number;
   totalCents: number;
-  items: (LineItem & { totalCents: number })[];
+  items: (LineItem & { totalCents: number; costCents: number })[];
 };
+
+/** Preço de venda a partir do custo e da margem (%). */
+export function withMarkup(costCents: number, markupPercent: number) {
+  return Math.round(Math.max(0, costCents) * (1 + Math.max(0, markupPercent || 0) / 100));
+}
 
 const EPS = 1e-9;
 
@@ -82,19 +94,27 @@ export function lineTotal(quantity: number, unitPriceCents: number): number {
 export function calculateBudget(input: BudgetInput): BudgetTotals {
   const quantity = Math.max(0, round2(input.quantity || 0));
   const serviceCents = Math.round(quantity * Math.max(0, Math.round(input.unitPriceCents || 0)));
+  const included = input.materialsIncluded !== false;
+  // Com o cliente comprando, não há margem: a lista é só referência.
+  const markup = included ? Math.min(500, Math.max(0, input.materialsMarkupPercent || 0)) : 0;
   const items = input.items.map((i) => {
     const q = Math.max(0, round2(i.quantity || 0));
-    const p = Math.max(0, Math.round(i.unitPriceCents || 0));
-    return { ...i, quantity: q, unitPriceCents: p, totalCents: lineTotal(q, p) };
+    const cost = Math.max(0, Math.round(i.unitPriceCents || 0));
+    const p = withMarkup(cost, markup);
+    return { ...i, quantity: q, costCents: cost, unitPriceCents: p, totalCents: lineTotal(q, p) };
   });
   const materialsCents = items.reduce((s, i) => s + i.totalCents, 0);
+  const materialsCostCents = items.reduce((s, i) => s + lineTotal(i.quantity, i.costCents), 0);
+  const freightCents = included ? Math.max(0, Math.round(input.freightCents || 0)) : 0;
   const extraCents = Math.max(0, Math.round(input.extraCents || 0));
-  const subtotalCents = serviceCents + (input.materialsIncluded === false ? 0 : materialsCents) + extraCents;
+  const subtotalCents = serviceCents + (included ? materialsCents : 0) + freightCents + extraCents;
   const discountPercent = Math.min(100, Math.max(0, round2(input.discountPercent || 0)));
   const discountCents = Math.round((subtotalCents * discountPercent) / 100);
   return {
     serviceCents,
     materialsCents,
+    materialsCostCents,
+    freightCents,
     extraCents,
     subtotalCents,
     discountCents,
@@ -140,3 +160,9 @@ export function parseDecimal(value: string | number | null | undefined): number 
 }
 
 export const centsToInput = (cents: number) => ((cents || 0) / 100).toFixed(2).replace(".", ",");
+
+/** Frete: km × valor por km (× 2 se cobra ida e volta). */
+export function freightFromKm(km: number, perKmReais: number, roundTrip: boolean) {
+  if (!(km > 0) || !(perKmReais > 0)) return 0;
+  return Math.round(km * (roundTrip ? 2 : 1) * perKmReais * 100);
+}

@@ -144,6 +144,8 @@ async function loadBudgetDetails(row: typeof b.$inferSelect) {
     ...row,
     quantity: Number(row.quantity),
     discountPercent: Number(row.discountPercent),
+    materialsMarkupPercent: Number(row.materialsMarkupPercent),
+    freightKm: row.freightKm == null ? null : Number(row.freightKm),
     client,
     items: items.map((i) => ({ ...i, quantity: Number(i.quantity) })),
     events,
@@ -257,6 +259,12 @@ export const clientInputSchema = z.object({
   document: documentOptional,
 });
 
+const dateOrNull = z
+  .union([z.literal(""), z.null(), z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida")])
+  .optional()
+  .transform((v) => v || null);
+const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário inválido");
+
 export const budgetInputSchema = z.object({
   id: z.string().uuid().optional(),
   clientId: z.string().uuid().optional(),
@@ -279,7 +287,19 @@ export const budgetInputSchema = z.object({
   extraLabel: z.string().trim().max(80).default("Custos adicionais"),
   discountPercent: z.coerce.number().min(0).max(100).default(0),
   materialsMode: z.enum(["INCLUDED", "CLIENT"]).default("INCLUDED"),
-  materialsShowPrices: z.boolean().default(true),
+  materialsShowPrices: z.boolean().optional(),
+  /** Sem valor = margem padrão da empresa. */
+  materialsMarkupPercent: z.coerce.number().min(0, "Margem inválida").max(500, "Margem máxima: 500%").optional(),
+  freightCents: z.coerce.number().int().min(0).max(100_000_000).default(0),
+  freightKm: z.coerce.number().min(0).max(5000).nullable().optional(),
+  freightOrigin: z.object({ zip: cepOptional, number: z.string().trim().max(20).optional() }).default({}),
+  startDate: dateOrNull,
+  endDate: dateOrNull,
+  workDays: z.array(z.number().int().min(0).max(6)).min(1, "Escolha ao menos um dia de trabalho").max(7).default([1, 2, 3, 4, 5]),
+  workStart: hhmm.default("08:00"),
+  workEnd: hhmm.default("17:00"),
+  siteType: z.string().trim().max(40).default(""),
+  siteNotes: z.string().trim().max(600).default(""),
   validityDays: z.coerce.number().int().min(1).max(365).optional(),
   notes: z.string().trim().max(3000).default(""),
   address: addressSchema,
@@ -304,6 +324,8 @@ async function getBusiness(companyId: string, tx: Tx | typeof db = db) {
 
 export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
   const input = budgetInputSchema.parse(raw);
+  if (input.startDate && input.endDate && input.endDate < input.startDate) throw new ActionError("O término previsto não pode ser antes do início.");
+  if (input.workEnd <= input.workStart) throw new ActionError("O horário de término precisa ser depois do início.");
 
   return db.transaction(async (tx) => {
     let existing: typeof b.$inferSelect | undefined;
@@ -344,6 +366,10 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
     if (ctx.role === "COLLABORATOR" && input.discountPercent > business.maxDiscountCollaborator) {
       throw new ActionError(`Desconto máximo permitido para colaboradores: ${business.maxDiscountCollaborator}%.`);
     }
+    const markup = input.materialsMarkupPercent ?? (existing ? Number(existing.materialsMarkupPercent) : business.materialsMarkupPercent);
+    if (ctx.role === "COLLABORATOR" && input.materialsMode === "INCLUDED" && markup < business.materialsMarkupPercent) {
+      throw new ActionError(`A margem sobre materiais não pode ficar abaixo de ${business.materialsMarkupPercent}%.`);
+    }
 
     // Cliente
     let clientId = input.clientId;
@@ -378,6 +404,8 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       extraCents: input.extraCents,
       discountPercent: input.discountPercent,
       materialsIncluded: input.materialsMode === "INCLUDED",
+      materialsMarkupPercent: markup,
+      freightCents: input.freightCents,
     });
 
     let status: BudgetStatus = existing?.status ?? "DRAFT";
@@ -396,7 +424,19 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       serviceCents: totals.serviceCents,
       materialsCents: totals.materialsCents,
       materialsMode: input.materialsMode,
-      materialsShowPrices: input.materialsShowPrices,
+      // Cliente que compra o material recebe só o material e a quantidade.
+      materialsShowPrices: false,
+      materialsMarkupPercent: String(input.materialsMode === "INCLUDED" ? round2(markup) : 0),
+      freightCents: totals.freightCents,
+      freightKm: input.materialsMode === "INCLUDED" && input.freightKm != null ? String(round2(input.freightKm)) : null,
+      freightOrigin: input.freightOrigin,
+      startDate: input.startDate,
+      endDate: input.endDate,
+      workDays: [...new Set(input.workDays)].sort(),
+      workStart: input.workStart,
+      workEnd: input.workEnd,
+      siteType: input.siteType,
+      siteNotes: input.siteNotes,
       extraCents: totals.extraCents,
       extraLabel: input.extraLabel || "Custos adicionais",
       discountPercent: String(round2(input.discountPercent)),
@@ -434,6 +474,7 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
           unitLabel: i.unitLabel,
           quantity: String(i.quantity),
           unitPriceCents: i.unitPriceCents,
+          costCents: i.costCents,
           totalCents: i.totalCents,
           sortOrder: idx,
         })),
@@ -478,6 +519,7 @@ export async function submitForApproval(ctx: CompanyCtx, id: string) {
     const row = await lockVisible(tx, ctx, id);
     if (!["DRAFT", "REJECTED"].includes(row.status)) throw new ActionError("Só rascunhos podem ir para aprovação.");
     assertReady(row);
+    if (!row.startDate || !row.endDate) throw new ActionError("Combine o início e o término previstos da obra antes de mandar para aprovação (Editar → Prazo e local).");
     await tx.update(b).set({ status: "PENDING_APPROVAL", reviewNote: "", updatedAt: new Date() }).where(eq(b.id, id));
     await event(tx, ctx, id, "submitted");
   });
@@ -524,6 +566,10 @@ async function contentFingerprint(tx: Tx, row: typeof b.$inferSelect) {
       notes: row.notes,
       // Só entra quando diferente do padrão, para não invalidar propostas já enviadas.
       ...(row.materialsMode === "CLIENT" ? { m: "CLIENT", sp: row.materialsShowPrices } : {}),
+      ...(row.freightCents > 0 ? { fr: row.freightCents } : {}),
+      ...(row.startDate || row.endDate
+        ? { sch: [row.startDate, row.endDate, row.workDays, row.workStart, row.workEnd, row.siteType, row.siteNotes] }
+        : {}),
     }),
   );
 }
@@ -537,6 +583,9 @@ export async function sendBudget(ctx: CompanyCtx, id: string) {
       throw new ActionError("Este orçamento não pode ser enviado no status atual.");
     }
     assertReady(row);
+    if (row.status !== "SENT" && (!row.startDate || !row.endDate)) {
+      throw new ActionError("Combine o início e o término previstos da obra antes de enviar (Editar → Prazo e local).");
+    }
     const token = randomToken(24);
     const now = new Date();
     const keepDates = row.status === "SENT" && row.sentAt && row.expiresAt && row.expiresAt > now;
@@ -738,6 +787,14 @@ export async function createProjectFromBudget(tx: Tx, row: typeof b.$inferSelect
       clientId: row.clientId,
       name: `${row.serviceName} — ${client?.name ?? "Cliente"}`,
       responsibleId: row.assignedToId ?? row.createdById,
+      // Prazo e condições combinados na proposta.
+      startDate: row.startDate,
+      endDate: row.endDate,
+      workDays: row.workDays,
+      workStart: row.workStart,
+      workEnd: row.workEnd,
+      siteType: row.siteType,
+      siteNotes: row.siteNotes,
       // Link para o cliente acompanhar a obra (/acompanhar/<token>).
       trackToken: randomBytes(18).toString("base64url"),
     })

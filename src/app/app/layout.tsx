@@ -39,7 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     { href: "/app/clientes", label: "Clientes", icon: "users" },
     { href: "/app/obras", label: "Obras", icon: "build" },
   ];
-  if (ctx.role !== "COLLABORATOR") items.push({ href: "/app/desempenho", label: "Desempenho", icon: "chart" });
+  if (ctx.role !== "COLLABORATOR") items.push({ href: "/app/agenda", label: "Agenda", icon: "calendar" }, { href: "/app/desempenho", label: "Desempenho", icon: "chart" });
   if (ctx.role === "OWNER") {
     items.push(
       { href: "/app/catalogo", label: "Serviços e materiais", icon: "box" },

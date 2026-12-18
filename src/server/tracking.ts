@@ -221,6 +221,9 @@ export async function getPublicTracking(token: string) {
     address: budget?.address ?? {},
     startDate: project.startDate,
     endDate: project.endDate,
+    workDays: project.workDays,
+    workStart: project.workStart,
+    workEnd: project.workEnd,
     stages,
     photos: photos.map((p) => ({ id: p.id, stageId: p.stageId, caption: p.caption, width: p.width, height: p.height, createdAt: p.createdAt })),
   };

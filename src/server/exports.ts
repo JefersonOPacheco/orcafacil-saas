@@ -87,6 +87,7 @@ export async function buildExport(ctx: CompanyCtx, kind: ExportKind): Promise<{ 
           { header: "Valor do serviço", type: "money", width: 16 },
           { header: "Materiais", type: "money", width: 14 },
           { header: "Material por conta de", width: 14 },
+          { header: "Frete", type: "money", width: 12 },
           { header: "Adicionais", type: "money", width: 14 },
           { header: "Desconto", type: "money", width: 14 },
           { header: "Total", type: "money", width: 16 },
@@ -97,12 +98,14 @@ export async function buildExport(ctx: CompanyCtx, kind: ExportKind): Promise<{ 
           { header: "Válido até", type: "date", width: 14 },
           { header: "Assinado em", type: "datetime", width: 18 },
           { header: "Motivo da recusa", width: 30 },
+          { header: "Início previsto", width: 14 },
+          { header: "Término previsto", width: 14 },
         ],
         rows: rows.map(({ b: r, client, phone, owner }) => [
           r.number, statusLabel(effectiveStatus(r)), client, phone, r.serviceName, r.unknownQuantity ? null : Number(r.quantity),
-          UNIT_LABELS[r.serviceUnit]?.short ?? r.serviceUnit, reais(r.serviceCents), reais(r.materialsCents), r.materialsMode === "CLIENT" ? "Cliente" : "Empresa", reais(r.extraCents),
+          UNIT_LABELS[r.serviceUnit]?.short ?? r.serviceUnit, reais(r.serviceCents), reais(r.materialsCents), r.materialsMode === "CLIENT" ? "Cliente" : "Empresa", reais(r.freightCents), reais(r.extraCents),
           reais(r.discountCents), reais(r.totalCents), owner, r.source === "site" ? "Site" : "Interno", r.createdAt, r.sentAt, r.expiresAt,
-          r.clientSignedAt, r.declineReason,
+          r.clientSignedAt, r.declineReason, r.startDate ?? "", r.endDate ?? "",
         ]),
       };
     }

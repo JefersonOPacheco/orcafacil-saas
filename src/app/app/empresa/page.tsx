@@ -6,6 +6,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { deleteDepartmentAction, saveDepartmentAction } from "@/actions/team";
 import { saveBusinessAction } from "@/actions/site";
+import { CompanyAddressFields } from "@/components/company-address";
 import { MaskedInput } from "@/components/masked-input";
 
 export const metadata = { title: "Configurações da empresa" };
@@ -45,6 +46,30 @@ export default async function CompanySettingsPage() {
                 <input name="trackLinkDays" type="number" min={1} max={365} defaultValue={settings.business.trackLinkDays} className="input" />
               </label>
             </div>
+            <fieldset className="space-y-4 rounded-lg border border-slate-200 p-4">
+              <legend className="px-1 text-sm font-semibold text-slate-800">Endereço da empresa (saída do material)</legend>
+              <CompanyAddressFields initial={settings.business.address} />
+            </fieldset>
+            <fieldset className="grid gap-4 rounded-lg border border-slate-200 p-4 sm:grid-cols-2">
+              <legend className="px-1 text-sm font-semibold text-slate-800">Materiais, frete e agenda</legend>
+              <label className="block">
+                <span className="label">Margem padrão sobre materiais (%)</span>
+                <input name="materialsMarkupPercent" inputMode="decimal" defaultValue={String(settings.business.materialsMarkupPercent).replace(".", ",")} className="input" />
+                <span className="mt-1 block text-xs text-slate-500">Lucro na revenda do material. Dá para mudar em cada proposta.</span>
+              </label>
+              <label className="block">
+                <span className="label">Frete: valor por km (R$)</span>
+                <input name="freightPerKm" inputMode="decimal" defaultValue={String(settings.business.freightPerKm).replace(".", ",")} className="input" placeholder="Ex.: 2,50" />
+                <label className="mt-2 flex items-center gap-2 text-sm">
+                  <input type="checkbox" name="freightRoundTrip" defaultChecked={settings.business.freightRoundTrip} className="h-4 w-4" /> Cobrar ida e volta
+                </label>
+              </label>
+              <label className="block">
+                <span className="label">Obras ao mesmo tempo (limite da agenda)</span>
+                <input name="maxConcurrentProjects" type="number" min={1} max={50} defaultValue={settings.business.maxConcurrentProjects} className="input" />
+                <span className="mt-1 block text-xs text-slate-500">A agenda avisa quando um dia passar desse número.</span>
+              </label>
+            </fieldset>
             <label className="block">
               <span className="label">Condições de pagamento</span>
               <textarea name="paymentTerms" defaultValue={settings.business.paymentTerms} className="input min-h-20" maxLength={1000} />

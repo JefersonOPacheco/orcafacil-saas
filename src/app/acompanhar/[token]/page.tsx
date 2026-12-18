@@ -4,6 +4,7 @@ import { themeCssVars } from "@/lib/site-schema";
 import { waLink } from "@/lib/vitrine-schema";
 import { formatPhone } from "@/lib/br";
 import { PhotoGallery } from "@/components/photo-gallery";
+import { describeDays } from "@/lib/schedule";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Acompanhe sua obra", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -136,6 +137,11 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
                 )
               )}
             </dl>
+            {!finished && (
+              <p className="mt-3 text-sm text-slate-600">
+                Equipe na obra: <strong>{describeDays(t.workDays)}</strong>, das {t.workStart} às {t.workEnd}.
+              </p>
+            )}
             {finished && t.state.closesAt && (
               <p className="mt-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
                 🎉 Obra entregue! Este acompanhamento fica disponível até {fmt(t.state.closesAt)}. Se quiser guardar as fotos, abra e salve no seu celular.
