@@ -203,5 +203,5 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
 - Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.
 - Apresentações (completa e resumida) e resumo escrito do sistema para compartilhar.
-- Preço atualizado em / aviso de preço antigo; botão "Pedir cotação" (WhatsApp da loja); catálogo padrão de drywall revisado (sanca, cortineiro, nicho) e botão "Completar com o catálogo padrão" (migração 0011).
+- Preço atualizado em / aviso de preço antigo; botão "Pedir cotação" (WhatsApp da loja); catálogo padrão de drywall revisado (sanca, cortineiro, nicho) e botão "Completar com o catálogo padrão" (migração 0011). Empresa Demonstração: catálogo completado e serviços renomeados (preços antigos mantidos).
 - **Vários serviços no mesmo orçamento** (parede + forro + sanca…), com kits por serviço, proposta com uma linha por serviço e obra com as etapas de todos (tabela `budget_services`, migração 0010).
