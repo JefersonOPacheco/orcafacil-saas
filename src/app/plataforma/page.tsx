@@ -3,11 +3,13 @@ import { listCompanies } from "@/server/platform";
 import { Badge, Card, Empty, PageHeader, Stat, formatDate } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { createCompanyAction, enterCompanyAction } from "@/actions/platform";
+import { planOf, userLimit } from "@/lib/plans";
 
 export const metadata = { title: "Plataforma" };
 
 export default async function PlatformPage() {
   const companies = await listCompanies();
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const active = companies.filter((c) => c.status === "ACTIVE").length;
   const budgets = companies.reduce((s, c) => s + c.budgets, 0);
   return (
@@ -27,6 +29,7 @@ export default async function PlatformPage() {
                   <tr>
                     <th>Empresa</th>
                     <th>Admin</th>
+                    <th>Plano</th>
                     <th className="text-right">Usuários</th>
                     <th className="text-right">Orçamentos</th>
                     <th />
@@ -45,7 +48,19 @@ export default async function PlatformPage() {
                         </div>
                       </td>
                       <td className="text-slate-600">{c.owner ?? "—"}</td>
-                      <td className="text-right tabular-nums">{c.users}</td>
+                      <td className="text-sm">
+                        {planOf(c.plan).label}
+                        {c.paidUntil && (
+                          <div className={`text-xs ${c.paidUntil < today ? "font-semibold text-red-600" : "text-slate-400"}`}>
+                            {c.paidUntil < today ? "vencido em " : "pago até "}
+                            {c.paidUntil.split("-").reverse().join("/")}
+                          </div>
+                        )}
+                      </td>
+                      <td className="text-right tabular-nums">
+                        {c.users}
+                        {userLimit(c.plan, c.extraUsers) !== null && <span className="text-slate-400">/{userLimit(c.plan, c.extraUsers)}</span>}
+                      </td>
                       <td className="text-right tabular-nums">
                         {c.budgets}
                         {c.lastBudget && <div className="text-xs text-slate-400">último {formatDate(c.lastBudget)}</div>}

@@ -60,6 +60,13 @@ export const companies = pgTable(
     slug: text("slug").notNull(),
     name: text("name").notNull(),
     status: companyStatus("status").notNull().default("ACTIVE"),
+    /** Plano contratado (ver src/lib/plans.ts). Empresas antigas ficam no Profissional. */
+    plan: text("plan").$type<"ESSENCIAL" | "PROFISSIONAL" | "EMPRESA">().notNull().default("PROFISSIONAL"),
+    /** Usuários extras contratados à parte (pacotes), além do limite do plano. */
+    extraUsers: integer("extra_users").notNull().default(0),
+    /** Cobrança manual enquanto não há integração de pagamento. */
+    paidUntil: text("paid_until"),
+    billingNote: text("billing_note").notNull().default(""),
     /** Domínio próprio (opcional, para uso futuro). */
     customDomain: text("custom_domain"),
     createdAt: createdAt(),
@@ -609,3 +616,48 @@ export const geoCache = pgTable("geo_cache", {
   precision: text("precision").notNull().default("endereco"),
   createdAt: createdAt(),
 });
+
+
+/* ------------------------------------------------------------------ */
+/* Suporte: chamados das empresas para a plataforma                    */
+/* ------------------------------------------------------------------ */
+
+export const supportTickets = pgTable(
+  "support_tickets",
+  {
+    id: id(),
+    /** Número sequencial da plataforma (#123), para falar do chamado. */
+    number: integer("number").notNull(),
+    companyId: companyRef(),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    category: text("category").$type<"ERRO" | "DUVIDA" | "SUGESTAO" | "FINANCEIRO">().notNull().default("ERRO"),
+    subject: text("subject").notNull(),
+    status: text("status").$type<"ABERTO" | "EM_ANDAMENTO" | "RESOLVIDO">().notNull().default("ABERTO"),
+    /** Quem precisa ler: a empresa ou a plataforma. */
+    unreadByCompany: boolean("unread_by_company").notNull().default(false),
+    unreadByPlatform: boolean("unread_by_platform").notNull().default(true),
+    lastMessageAt: timestamp("last_message_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("support_tickets_number_uq").on(t.number), index("support_tickets_company_idx").on(t.companyId)],
+);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: id(),
+    ticketId: uuid("ticket_id")
+      .notNull()
+      .references(() => supportTickets.id, { onDelete: "cascade" }),
+    userId: uuid("user_id").references(() => users.id, { onDelete: "set null" }),
+    authorName: text("author_name").notNull().default(""),
+    fromPlatform: boolean("from_platform").notNull().default(false),
+    body: text("body").notNull(),
+    /** Print da tela (opcional), em WebP. */
+    image: bytea("image"),
+    /** Tela em que a pessoa estava e navegador, para achar o problema. */
+    context: text("context").notNull().default(""),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_messages_ticket_idx").on(t.ticketId)],
+);

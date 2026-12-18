@@ -2,6 +2,7 @@ import Link from "next/link";
 import { requireCompany } from "@/server/auth";
 import { listDepartments, listTeam, nextEmployeeCode } from "@/server/team";
 import { emailConfigured } from "@/server/email";
+import { companyPlan } from "@/server/plan";
 import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { ExportButtons } from "@/components/export-buttons";
@@ -50,12 +51,15 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
   const managers = team.filter((t) => t.role !== "COLLABORATOR" && t.active);
   const shown = depto ? team.filter((t) => (depto === "sem" ? !t.departmentId : t.departmentId === depto)) : team;
   const mailOn = emailConfigured();
+  const plan = await companyPlan(ctx.companyId);
+  const activeCount = team.filter((t) => t.active).length;
+  const full = plan.limit !== null && activeCount >= plan.limit;
 
   return (
     <>
       <PageHeader
         title="Equipe"
-        subtitle="Quem acessa o sistema, o que cada um pode fazer e em qual departamento está."
+        subtitle={`Quem acessa o sistema, o que cada um pode fazer e em qual departamento está. ${plan.limit !== null ? `${activeCount} de ${plan.limit} usuários do seu plano.` : `${activeCount} usuários ativos.`}`}
         actions={
           <>
             <ExportButtons kind="equipe" />
@@ -139,8 +143,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                     <span className="label">Acesso no sistema</span>
                     <select name="role" defaultValue={m.role} className="input">
                       {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                        <option key={r} value={r}>
+                        <option key={r} value={r} disabled={r === "MANAGER" && !plan.features.managers && m.role !== "MANAGER"}>
                           {ROLE_LABEL[r]}
+                          {r === "MANAGER" && !plan.features.managers ? " (plano Profissional)" : ""}
                         </option>
                       ))}
                     </select>
@@ -246,8 +251,9 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
               <span className="label">Acesso no sistema</span>
               <select name="role" defaultValue="COLLABORATOR" className="input">
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                  <option key={r} value={r}>
+                  <option key={r} value={r} disabled={r === "MANAGER" && !plan.features.managers}>
                     {ROLE_LABEL[r]}
+                    {r === "MANAGER" && !plan.features.managers ? " (plano Profissional)" : ""}
                   </option>
                 ))}
               </select>
@@ -263,6 +269,15 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 ))}
               </select>
             </label>
+            {full && (
+              <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                Seu plano está completo ({plan.limit} usuários). Desative alguém ou{" "}
+                <Link href="/app/plano" className="font-semibold underline">
+                  veja como ter mais usuários
+                </Link>
+                .
+              </p>
+            )}
             <SubmitButton className="btn-primary w-full">{mailOn ? "Criar e enviar acesso" : "Criar acesso"}</SubmitButton>
           </ActionForm>
           <ul className="mt-6 space-y-2 border-t border-slate-100 pt-4 text-xs text-slate-500">

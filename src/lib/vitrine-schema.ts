@@ -72,21 +72,23 @@ export const vitrineSchema = z.object({
             price: "",
             period: "/mês",
             description: "Para empresas com equipe de vendas e obras.",
-            features: ["Tudo do Essencial", "Aprovação por gestor", "Obras com etapas", "Painel de desempenho", "Até 10 usuários"],
+            features: ["Tudo do Essencial", "Gestores com aprovação de orçamentos", "Obras com etapas, fotos e acompanhamento do cliente", "Agenda das obras", "Painel de desempenho", "Até 10 usuários"],
             highlight: true,
             cta: "Quero este",
           },
-          {
-            name: "Empresa",
-            price: "",
-            period: "/mês",
-            description: "Para operações maiores e várias equipes.",
-            features: ["Tudo do Profissional", "Usuários ilimitados", "Domínio próprio (www.suaempresa.com.br)", "Ajuda para importar materiais"],
-            highlight: false,
-            cta: "Falar com a gente",
-          },
         ],
       ),
+    })
+    .default({}),
+  /** Serviços vendidos à parte: pacotes de usuários, implantação... */
+  extras: z
+    .object({
+      show: z.boolean().default(true),
+      title: t(80, "Precisa de mais?"),
+      items: list(z.object({ name: t(60), price: t(30), description: t(200) }), 6, [
+        { name: "+5 usuários", price: "", description: "Para a equipe crescer sem trocar de plano. Contrate quantos pacotes precisar." },
+        { name: "Implantação assistida", price: "", description: "A gente cadastra seus materiais, preços, kits e equipe, e treina o time. Pagamento único." },
+      ]),
     })
     .default({}),
   faq: list(z.object({ q: t(160), a: t(600) }), 12, [

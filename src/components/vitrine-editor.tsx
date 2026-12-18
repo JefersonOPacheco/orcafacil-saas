@@ -118,6 +118,28 @@ export function VitrineEditor({ initial }: { initial: Vitrine }) {
         <p className="text-xs text-slate-500">Dica: preço como “R$ 97” ou “97”. Deixe vazio para mostrar “Sob consulta”.</p>
       </Box>
 
+      <Box title="Serviços à parte (abaixo dos planos)">
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" className="h-4 w-4" checked={v.extras.show} onChange={(e) => up("extras", { show: e.target.checked })} /> Mostrar na página
+        </label>
+        <T label="Título" value={v.extras.title} onChange={(x) => up("extras", { title: x })} />
+        {v.extras.items.map((x, i) => (
+          <div key={i} className="grid gap-2 rounded-lg border border-slate-200 p-3 sm:grid-cols-[1fr_140px_auto]">
+            <input className="input" value={x.name} placeholder="Nome (ex.: +5 usuários)" onChange={(e) => up("extras", { items: v.extras.items.map((y, j) => (j === i ? { ...y, name: e.target.value } : y)) })} />
+            <input className="input" value={x.price} placeholder="Preço (vazio = sob consulta)" onChange={(e) => up("extras", { items: v.extras.items.map((y, j) => (j === i ? { ...y, price: e.target.value } : y)) })} />
+            <button type="button" className="text-xs text-red-600" onClick={() => up("extras", { items: v.extras.items.filter((_, j) => j !== i) })}>
+              Remover
+            </button>
+            <textarea className="input sm:col-span-3" value={x.description} placeholder="Descrição" onChange={(e) => up("extras", { items: v.extras.items.map((y, j) => (j === i ? { ...y, description: e.target.value } : y)) })} />
+          </div>
+        ))}
+        {v.extras.items.length < 6 && (
+          <button type="button" className="btn-secondary btn-sm" onClick={() => up("extras", { items: [...v.extras.items, { name: "", price: "", description: "" }] })}>
+            + Serviço
+          </button>
+        )}
+      </Box>
+
       <Box title="Perguntas frequentes">
         {v.faq.map((f, i) => (
           <div key={i} className="relative space-y-2 rounded-lg bg-slate-50 p-3 pr-10">

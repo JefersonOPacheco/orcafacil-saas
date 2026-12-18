@@ -7,6 +7,7 @@ import { SignForm } from "@/components/sign-form";
 import { PrintButton } from "@/components/print-button";
 import { formatMoney } from "@/lib/calc";
 import { formatDate } from "@/components/ui";
+import { planOf } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Proposta", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -53,7 +54,7 @@ export default async function PublicProposal({ params }: { params: Promise<{ tok
           <div className="no-print rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
             <div className="text-lg font-semibold">Proposta aprovada. Obrigado!</div>
             <p className="text-sm">Assinada em {formatDate(budget.clientSignedAt, true)}. A {company.name} vai entrar em contato para combinar o início.</p>
-            {budget.project?.trackToken && budget.project.status !== "CANCELLED" && (
+            {budget.project?.trackToken && budget.project.status !== "CANCELLED" && planOf(company.plan).features.projects && (
               <a href={`/acompanhar/${budget.project.trackToken}`} className="mt-3 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
                 Acompanhar a obra →
               </a>

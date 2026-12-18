@@ -23,7 +23,9 @@ const COLORS = [
 const br = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 
 export default async function AgendaPage({ searchParams }: { searchParams: Promise<{ mes?: string }> }) {
-  const ctx = await requireCompany(["OWNER", "MANAGER"]);
+  const ctx = await requireCompany();
+  // Colaborador vê só as obras em que é responsável, sem propostas e sem o limite da equipe.
+  const mine = ctx.role === "COLLABORATOR";
   const { mes } = await searchParams;
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
   const ym = /^\d{4}-\d{2}$/.test(mes ?? "") ? mes! : today.slice(0, 7);
@@ -39,19 +41,26 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   const next = toIso(new Date(Date.UTC(y, m, 1))).slice(0, 7);
 
   const [{ items, byDay }, cap, undated] = await Promise.all([
-    loadAgenda(ctx.companyId, from, to),
+    loadAgenda(ctx.companyId, from, to, mine ? { responsibleId: ctx.userId } : {}),
     agendaCapacity(ctx.companyId),
     db
       .select({ id: schema.projects.id, name: schema.projects.name })
       .from(schema.projects)
-      .where(and(eq(schema.projects.companyId, ctx.companyId), eq(schema.projects.status, "IN_PROGRESS"), or(isNull(schema.projects.startDate), isNull(schema.projects.endDate)))),
+      .where(
+        and(
+          eq(schema.projects.companyId, ctx.companyId),
+          eq(schema.projects.status, "IN_PROGRESS"),
+          or(isNull(schema.projects.startDate), isNull(schema.projects.endDate)),
+          mine ? eq(schema.projects.responsibleId, ctx.userId) : undefined,
+        ),
+      ),
   ]);
   const sorted = [...items].sort((a, b) => a.startDate.localeCompare(b.startDate) || a.kind.localeCompare(b.kind));
   const color = new Map(sorted.map((it, i) => [it.id, COLORS[i % COLORS.length]]));
 
   const days: string[] = [];
   for (let t = gridStart.getTime(); t <= gridEnd.getTime(); t += 86400_000) days.push(toIso(new Date(t)));
-  const load = (d: string) => (byDay.get(d) ?? []).filter((i) => i.kind === "obra" && i.status !== "PAUSED").length;
+  const load = (d: string) => (mine ? 0 : (byDay.get(d) ?? []).filter((i) => i.kind === "obra" && i.status !== "PAUSED").length);
   const inMonth = (d: string) => d.slice(0, 7) === ym;
   const overDays = days.filter((d) => inMonth(d) && load(d) > cap).length;
   const fullDays = days.filter((d) => inMonth(d) && load(d) === cap).length;
@@ -71,8 +80,8 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader
-        title="Agenda das obras"
-        subtitle={`Obras em andamento e propostas com data. Limite da equipe: ${cap} ${cap === 1 ? "obra" : "obras"} por dia.`}
+        title={mine ? "Minha agenda" : "Agenda das obras"}
+        subtitle={mine ? "As obras em que você é o responsável, nos dias e horários combinados." : `Obras em andamento e propostas com data. Limite da equipe: ${cap} ${cap === 1 ? "obra" : "obras"} por dia.`}
         actions={
           <div className="flex items-center gap-1">
             <Link href={`/app/agenda?mes=${prev}`} className="btn-secondary px-3" aria-label="Mês anterior">
@@ -94,7 +103,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </h2>
         {overDays > 0 && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">{overDays} dia(s) acima do limite</span>}
         {fullDays > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{fullDays} dia(s) no limite</span>}
-        <span className="text-xs text-slate-500">Tracejado = proposta enviada, ainda não fechada. ⏸ = obra pausada (não conta no limite).</span>
+        {!mine && <span className="text-xs text-slate-500">Tracejado = proposta enviada, ainda não fechada. ⏸ = obra pausada (não conta no limite).</span>}
       </div>
 
       {/* Grade do mês (tablet e computador) */}
@@ -139,9 +148,11 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                   <span className="font-semibold">
                     {WEEK[new Date(d + "T12:00:00Z").getUTCDay()]}, {br(d)}
                   </span>
-                  <span className="text-xs text-slate-500">
-                    {n}/{cap} obras
-                  </span>
+                  {!mine && (
+                    <span className="text-xs text-slate-500">
+                      {n}/{cap} obras
+                    </span>
+                  )}
                 </div>
                 <div className="space-y-1">{(byDay.get(d) ?? []).map((it) => chip(it))}</div>
               </div>

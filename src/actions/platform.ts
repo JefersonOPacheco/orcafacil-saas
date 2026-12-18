@@ -8,7 +8,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import { ActionError, createSession, getSession, hashPassword } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
-import { createCompany, resetOwnerPassword, slugify, updateCompany } from "@/server/platform";
+import { createCompany, resetOwnerPassword, setCompanyStatus, slugify, updateBilling, updateCompany } from "@/server/platform";
 import { audit } from "@/server/audit";
 import { appUrl, sendAccessEmail } from "@/server/email";
 
@@ -51,6 +51,23 @@ export async function updateCompanyAction(_: unknown, fd: FormData): Promise<Act
     const actor = await platformActor();
     await updateCompany(actor, String(fd.get("id")), { name: fd.get("name"), slug: fd.get("slug"), status: fd.get("status") });
     revalidatePath("/plataforma");
+  });
+}
+
+export async function updateBillingAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const actor = await platformActor();
+    const id = String(fd.get("id"));
+    await updateBilling(actor, id, { plan: fd.get("plan"), extraUsers: fd.get("extraUsers") ?? 0, paidUntil: fd.get("paidUntil") ?? "", billingNote: fd.get("billingNote") ?? "" });
+    revalidatePath("/plataforma", "layout");
+  });
+}
+
+export async function setCompanyStatusAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const actor = await platformActor();
+    await setCompanyStatus(actor, String(fd.get("id")), fd.get("status") === "SUSPENDED" ? "SUSPENDED" : "ACTIVE");
+    revalidatePath("/plataforma", "layout");
   });
 }
 

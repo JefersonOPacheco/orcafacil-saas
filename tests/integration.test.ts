@@ -698,3 +698,45 @@ describe("permissões do colaborador", () => {
     expect((await listClients(A.collab)).length).toBeGreaterThan(0);
   });
 });
+
+describe("planos e chamados", () => {
+  it("plano limita usuários e recursos; extras ampliam", async () => {
+    const { updateBilling } = await import("@/server/platform");
+    const { companyPlan, activeUsers } = await import("@/server/plan");
+    const root = { userId: A.owner.userId };
+    const used = await activeUsers(B.owner.companyId);
+    await updateBilling(root, B.owner.companyId, { plan: "ESSENCIAL", extraUsers: 0, paidUntil: "2027-01-10", billingNote: "Pix dia 10" });
+    let plan = await companyPlan(B.owner.companyId);
+    expect(plan.limit).toBe(3);
+    expect(plan.features.projects).toBe(false);
+    await expect(createMember(B.owner, { name: "Gestor B", email: "gestorb@b.com", role: "MANAGER" })).rejects.toThrow(/Profissional/);
+    for (let i = used; i < 3; i++) await createMember(B.owner, { name: `Pessoa ${i}`, email: `p${i}@b.com`, role: "COLLABORATOR" });
+    await expect(createMember(B.owner, { name: "Sobrou", email: "sobrou@b.com", role: "COLLABORATOR" })).rejects.toThrow(/até 3 usuários/);
+    await updateBilling(root, B.owner.companyId, { plan: "ESSENCIAL", extraUsers: 5, paidUntil: "", billingNote: "" });
+    plan = await companyPlan(B.owner.companyId);
+    expect(plan.limit).toBe(8);
+    await createMember(B.owner, { name: "Cabe agora", email: "cabe@b.com", role: "COLLABORATOR" });
+    await updateBilling(root, B.owner.companyId, { plan: "PROFISSIONAL", extraUsers: 0, paidUntil: "", billingNote: "" });
+  });
+
+  it("chamado: empresa abre, plataforma responde, cada lado vê o não lido", async () => {
+    const S = await import("@/server/support");
+    const { id } = await S.createTicket(A.collab, { category: "ERRO", subject: "Link não abre", body: "Cliente diz que o link da proposta não abre no iPhone.", context: "Tela: /app/orcamentos" });
+    expect(await S.unreadForPlatform()).toBeGreaterThan(0);
+    // outro colaborador não vê; o dono vê
+    expect(await S.getCompanyTicket(A.other, id)).toBeNull();
+    expect(await S.getCompanyTicket(A.owner, id)).not.toBeNull();
+    expect(await S.getCompanyTicket(B.owner, id)).toBeNull();
+    const p = await S.getPlatformTicket(id);
+    expect(p!.messages[0].context).toMatch(/orcamentos/);
+    await S.replyAsPlatform({ userId: A.owner.userId, name: "Root" }, id, { body: "Já corrigimos, pode testar?", status: "EM_ANDAMENTO" });
+    expect(await S.unreadForCompany(A.owner.companyId)).toBeGreaterThan(0);
+    const seen = await S.getCompanyTicket(A.collab, id);
+    expect(seen!.messages.length).toBe(2);
+    expect(await S.unreadForCompany(A.owner.companyId)).toBe(0);
+    await S.closeAsCompany(A.collab, id);
+    await S.replyAsCompany(A.collab, id, { body: "Voltou a acontecer." });
+    const again = await S.getPlatformTicket(id);
+    expect(again!.ticket.status).toBe("ABERTO");
+  });
+});

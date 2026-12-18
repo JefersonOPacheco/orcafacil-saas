@@ -10,6 +10,7 @@ import { appUrl } from "./email";
 import { getProject } from "./clients-projects";
 import { parseBusiness, parseContent, parseTheme } from "@/lib/site-schema";
 import { assertCan } from "./permissions";
+import { planOf } from "@/lib/plans";
 
 /**
  * Acompanhamento da obra pelo cliente: link só de leitura (/acompanhar/<token>)
@@ -179,6 +180,7 @@ export async function photoForToken(token: string, photoId: string, thumb: boole
   if (!z.string().uuid().safeParse(photoId).success) return null;
   const row = await projectByToken(token);
   if (!row) return null;
+  if (!planOf(row.company.plan).features.projects) return null;
   const business = await businessOf(row.company.id);
   if (!trackState(row.project, business.trackLinkDays).open) return null;
   const [photo] = await db
@@ -193,6 +195,8 @@ export async function getPublicTracking(token: string) {
   const row = await projectByToken(token);
   if (!row) return null;
   const { project, company } = row;
+  // Acompanhamento faz parte do plano Profissional.
+  if (!planOf(company.plan).features.projects) return null;
   const [settings] = await db.select().from(schema.companySettings).where(eq(schema.companySettings.companyId, company.id));
   const business = parseBusiness(settings?.business);
   const state = trackState(project, business.trackLinkDays);

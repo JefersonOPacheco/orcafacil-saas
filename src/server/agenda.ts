@@ -44,7 +44,7 @@ export function workingDates(item: { startDate: string; endDate: string; workDay
   return out;
 }
 
-export async function loadAgenda(companyId: string, from: string, to: string, opts: { excludeBudgetId?: string; includeProposals?: boolean } = {}) {
+export async function loadAgenda(companyId: string, from: string, to: string, opts: { excludeBudgetId?: string; includeProposals?: boolean; responsibleId?: string } = {}) {
   const p = schema.projects;
   const projects = await db
     .select({
@@ -66,7 +66,17 @@ export async function loadAgenda(companyId: string, from: string, to: string, op
     .innerJoin(schema.clients, eq(schema.clients.id, p.clientId))
     .leftJoin(schema.users, eq(schema.users.id, p.responsibleId))
     .leftJoin(schema.budgets, eq(schema.budgets.id, p.budgetId))
-    .where(and(eq(p.companyId, companyId), ne(p.status, "CANCELLED"), isNotNull(p.startDate), isNotNull(p.endDate), lte(p.startDate, to), gte(p.endDate, from)));
+    .where(
+      and(
+        eq(p.companyId, companyId),
+        ne(p.status, "CANCELLED"),
+        isNotNull(p.startDate),
+        isNotNull(p.endDate),
+        lte(p.startDate, to),
+        gte(p.endDate, from),
+        opts.responsibleId ? eq(p.responsibleId, opts.responsibleId) : undefined,
+      ),
+    );
 
   const items: AgendaItem[] = projects.map((r) => ({
     id: r.id,
@@ -85,7 +95,7 @@ export async function loadAgenda(companyId: string, from: string, to: string, op
     city: [r.address?.district, r.address?.city].filter(Boolean).join(" · "),
   }));
 
-  if (opts.includeProposals !== false) {
+  if (opts.includeProposals !== false && !opts.responsibleId) {
     const b = schema.budgets;
     const conds = [
       eq(b.companyId, companyId),

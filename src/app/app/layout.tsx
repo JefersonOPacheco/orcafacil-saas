@@ -9,6 +9,8 @@ import { themeCssVars } from "@/lib/site-schema";
 import { ROLE_LABEL } from "@/lib/budget-status";
 import { MobileNav, SidebarNav, type NavItem } from "@/components/app-nav";
 import { collaboratorPerms } from "@/server/permissions";
+import { companyPlan } from "@/server/plan";
+import { unreadForCompany } from "@/server/support";
 import { logoutAction } from "@/actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -38,8 +40,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const items: NavItem[] = [{ href: "/app", label: "Painel", icon: "home" }];
   if (perms.budgets) items.push({ href: "/app/orcamentos", label: "Orçamentos", icon: "doc", badge: toReview });
   if (perms.clients) items.push({ href: "/app/clientes", label: "Clientes", icon: "users" });
-  items.push({ href: "/app/obras", label: "Obras", icon: "build" });
-  if (ctx.role !== "COLLABORATOR") items.push({ href: "/app/agenda", label: "Agenda", icon: "calendar" }, { href: "/app/desempenho", label: "Desempenho", icon: "chart" });
+  const plan = await companyPlan(ctx.companyId);
+  if (plan.features.projects) items.push({ href: "/app/obras", label: "Obras", icon: "build" }, { href: "/app/agenda", label: ctx.role === "COLLABORATOR" ? "Minha agenda" : "Agenda", icon: "calendar" });
+  if (ctx.role !== "COLLABORATOR" && plan.features.performance) items.push({ href: "/app/desempenho", label: "Desempenho", icon: "chart" });
   if (ctx.role === "OWNER") {
     items.push(
       { href: "/app/catalogo", label: "Serviços e materiais", icon: "box" },
@@ -48,6 +51,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/app/site", label: "Meu site e marca", icon: "site" },
     );
   }
+  if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" });
+  const supportUnread = await unreadForCompany(ctx.companyId);
+  items.push({ href: "/app/suporte", label: "Suporte", icon: "help", badge: supportUnread });
   items.push({ href: "/app/perfil", label: "Minha conta", icon: "user" });
   if (ctx.user.isPlatformAdmin) items.push({ href: "/plataforma", label: "Plataforma", icon: "shield" });
 

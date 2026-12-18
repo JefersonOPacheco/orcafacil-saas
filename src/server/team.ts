@@ -5,6 +5,7 @@ import { db, schema } from "@/db";
 import { ActionError, destroyAllSessionsOf, hashPassword, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
 import { tempPassword } from "./crypto";
+import { assertFeature, assertUserSlot } from "./plan";
 
 export async function listTeam(companyId: string) {
   const rows = await db
@@ -150,6 +151,8 @@ async function assertManager(companyId: string, managerUserId: string | null | u
 
 export async function createMember(ctx: CompanyCtx, raw: unknown) {
   const input = memberSchema.parse(raw);
+  await assertUserSlot(ctx.companyId);
+  if (input.role === "MANAGER") await assertFeature(ctx.companyId, "managers");
   const managerUserId = input.role === "COLLABORATOR" ? await assertManager(ctx.companyId, input.managerUserId) : null;
   const departmentId = await assertDepartment(ctx.companyId, input.departmentId);
   const employeeCode = input.employeeCode || (await nextEmployeeCode(ctx.companyId));
@@ -205,6 +208,8 @@ export async function updateMember(ctx: CompanyCtx, userId: string, raw: unknown
     .from(schema.memberships)
     .where(and(eq(schema.memberships.companyId, ctx.companyId), eq(schema.memberships.userId, userId)));
   if (!m) throw new ActionError("Pessoa não encontrada.");
+  if (input.active && !m.active) await assertUserSlot(ctx.companyId);
+  if (input.role === "MANAGER" && m.role !== "MANAGER") await assertFeature(ctx.companyId, "managers");
   if (userId === ctx.userId && (!input.active || input.role !== "OWNER")) {
     throw new ActionError("Você não pode desativar nem rebaixar a própria conta.");
   }

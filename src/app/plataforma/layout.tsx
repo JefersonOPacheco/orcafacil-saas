@@ -3,6 +3,7 @@ import { requirePlatformAdmin } from "@/server/auth";
 import { logoutAction } from "@/actions/auth";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
+import { unreadForPlatform } from "@/server/support";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,7 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   const s = await requirePlatformAdmin();
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.platformLeads).where(eq(schema.platformLeads.status, "NEW"));
   const newLeads = Number(n);
+  const openTickets = await unreadForPlatform();
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-slate-900 text-white">
@@ -23,6 +25,9 @@ export default async function PlatformLayout({ children }: { children: React.Rea
             </Link>
             <Link href="/plataforma/interessados" className="whitespace-nowrap rounded px-2 py-1 text-sm text-slate-300 hover:bg-white/10 hover:text-white">
               Interessados{newLeads > 0 && <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-xs text-white">{newLeads}</span>}
+            </Link>
+            <Link href="/plataforma/chamados" className="whitespace-nowrap rounded px-2 py-1 text-sm text-slate-300 hover:bg-white/10 hover:text-white">
+              Chamados{openTickets > 0 && <span className="ml-1 rounded-full bg-amber-500 px-1.5 text-xs text-white">{openTickets}</span>}
             </Link>
             <Link href="/plataforma/vitrine" className="whitespace-nowrap rounded px-2 py-1 text-sm text-slate-300 hover:bg-white/10 hover:text-white">
               Página de vendas

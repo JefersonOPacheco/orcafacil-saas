@@ -2,7 +2,7 @@
 
 Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 
-1. [ ] **Período de teste criado pelo dono da plataforma**: ao criar a empresa em /plataforma, definir a data de fim do teste; aviso antes de acabar e bloqueio automático se não virar cliente.
+1. [~] **Período de teste criado pelo dono da plataforma** (planos, limites e "pago até" já feitos em 18/12; falta o aviso automático): ao criar a empresa em /plataforma, definir a data de fim do teste; aviso antes de acabar e bloqueio automático se não virar cliente.
 2. [ ] **Cobrança automática** (Asaas ou Mercado Pago, Pix e boleto): suspende quem não pagar e libera quando pagar.
 3. [ ] **Domínio próprio por empresa** (www.empresa.com.br). O domínio custa cerca de R$ 40/ano, pago pela empresa.
 4. [x] **Fotos da obra pelo celular** em cada etapa, com link para o cliente acompanhar (feito em 18/12/2026).
@@ -30,3 +30,4 @@ A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozi
 - Obra pausada (com motivo interno), exclusão de orçamento pelo administrador, card de recusados com % no painel, endereço da empresa separado da saída do material.
 - Permissões do colaborador por empresa (orçamentos e valores, clientes, etapas e fotos; padrão: tudo desligado) e perfil ao escolher o responsável.
 - Configurações da empresa em abas; site da empresa redesenhado (simulador de preço, números, diferenciais, "tudo pelo celular", galeria com filtro, barra fixa no celular).
+- Agenda e painel "Hoje" do colaborador; planos com limite de usuários e recursos, usuários extras, "pago até" e suspender/reativar na plataforma; chamados de suporte com print.

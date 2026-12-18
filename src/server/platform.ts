@@ -39,6 +39,9 @@ export async function listCompanies() {
       slug: schema.companies.slug,
       name: schema.companies.name,
       status: schema.companies.status,
+      plan: schema.companies.plan,
+      extraUsers: schema.companies.extraUsers,
+      paidUntil: schema.companies.paidUntil,
       createdAt: schema.companies.createdAt,
       users: sql<number>`(select count(*) from memberships m where m.company_id = "companies"."id" and m.active)::int`,
       budgets: sql<number>`(select count(*) from budgets b where b.company_id = "companies"."id")::int`,
@@ -104,6 +107,29 @@ export async function updateCompany(actor: { userId: string }, id: string, raw: 
     await db.execute(sql`delete from sessions where company_id = ${id}`);
   }
   await audit({ userId: actor.userId, companyId: id }, "platform.company.update", "company", id, input);
+}
+
+const billingSchema = z.object({
+  plan: z.enum(["ESSENCIAL", "PROFISSIONAL", "EMPRESA"]),
+  extraUsers: z.coerce.number().int().min(0).max(1000).default(0),
+  paidUntil: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).transform((v) => v || null),
+  billingNote: z.string().trim().max(1000).default(""),
+});
+
+/** Plano, usuários extras e cobrança manual (até integrar um meio de pagamento). */
+export async function updateBilling(actor: { userId: string }, id: string, raw: unknown) {
+  const input = billingSchema.parse(raw);
+  const r = await db.update(schema.companies).set({ ...input, updatedAt: new Date() }).where(eq(schema.companies.id, id)).returning({ id: schema.companies.id });
+  if (!r.length) throw new ActionError("Empresa não encontrada.");
+  await audit({ userId: actor.userId, companyId: id }, "platform.company.billing", "company", id, input);
+}
+
+/** Ativar ou suspender rápido (suspensa: ninguém entra e o site sai do ar). */
+export async function setCompanyStatus(actor: { userId: string }, id: string, status: "ACTIVE" | "SUSPENDED") {
+  const r = await db.update(schema.companies).set({ status, updatedAt: new Date() }).where(eq(schema.companies.id, id)).returning({ id: schema.companies.id });
+  if (!r.length) throw new ActionError("Empresa não encontrada.");
+  if (status === "SUSPENDED") await db.execute(sql`delete from sessions where company_id = ${id}`);
+  await audit({ userId: actor.userId, companyId: id }, status === "SUSPENDED" ? "platform.company.suspend" : "platform.company.activate", "company", id);
 }
 
 export async function resetOwnerPassword(actor: { userId: string }, companyId: string) {

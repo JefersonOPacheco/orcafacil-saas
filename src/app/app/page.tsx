@@ -2,7 +2,9 @@ import Link from "next/link";
 import { requireCompany, type CompanyCtx } from "@/server/auth";
 import { can } from "@/server/permissions";
 import { listProjects } from "@/server/clients-projects";
-import { PROJECT_STATUS } from "@/lib/budget-status";
+import { fromIso, loadAgenda, toIso, type AgendaItem } from "@/server/agenda";
+import { db, schema } from "@/db";
+import { eq, inArray, sql } from "drizzle-orm";
 import { Badge } from "@/components/ui";
 import { getMonthlySeries, getStats, listBudgets, listExpiringSoon } from "@/server/budgets";
 import { getOnboarding } from "@/server/onboarding";
@@ -223,40 +225,135 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 }
 
 
-/** Painel do colaborador sem acesso a orçamentos: só as obras dele, sem valores. */
+/** Painel do colaborador sem acesso a orçamentos: o que ele tem hoje e nos próximos dias. */
 async function CollaboratorHome({ ctx }: { ctx: CompanyCtx }) {
-  const [running, paused] = await Promise.all([listProjects(ctx, "IN_PROGRESS"), listProjects(ctx, "PAUSED")]);
-  const list = [...running, ...paused];
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+  const until = toIso(new Date(fromIso(today).getTime() + 13 * 86400_000));
+  const [{ byDay }, all] = await Promise.all([
+    loadAgenda(ctx.companyId, today, until, { responsibleId: ctx.userId }),
+    Promise.all([listProjects(ctx, "IN_PROGRESS"), listProjects(ctx, "PAUSED")]).then(([a, b]) => [...a, ...b]),
+  ]);
+  const todayItems = (byDay.get(today) ?? []).filter((i) => i.status === "IN_PROGRESS");
+  // Detalhes de quem está hoje: endereço, regras do local e a próxima etapa.
+  const details = todayItems.length
+    ? await db
+        .select({
+          id: schema.projects.id,
+          siteNotes: schema.projects.siteNotes,
+          address: schema.budgets.address,
+          next: sql<string | null>`(select s.name from project_stages s where s.project_id = "projects"."id" and not s.done order by s.sort_order limit 1)`,
+        })
+        .from(schema.projects)
+        .leftJoin(schema.budgets, eq(schema.budgets.id, schema.projects.budgetId))
+        .where(inArray(schema.projects.id, todayItems.map((i) => i.id)))
+    : [];
+  const upcoming: { day: string; items: AgendaItem[] }[] = [];
+  for (let t = fromIso(today).getTime() + 86400_000; t <= fromIso(until).getTime(); t += 86400_000) {
+    const d = toIso(new Date(t));
+    const items = (byDay.get(d) ?? []).filter((i) => i.status === "IN_PROGRESS");
+    if (items.length) upcoming.push({ day: d, items });
+  }
+  const undated = all.filter((o) => !o.startDate || !o.endDate);
+  const paused = all.filter((o) => o.status === "PAUSED");
+  const WEEK = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+  const dayLabel = (d: string) => {
+    const dt = fromIso(d);
+    const diff = Math.round((dt.getTime() - fromIso(today).getTime()) / 86400_000);
+    return `${diff === 1 ? "Amanhã" : WEEK[dt.getUTCDay()].replace(/^./, (c) => c.toUpperCase())}, ${d.slice(8)}/${d.slice(5, 7)}`;
+  };
+  const addressOf = (a: Record<string, string | undefined> | null | undefined) =>
+    a ? [[a.street, a.number].filter(Boolean).join(", "), a.district, a.city].filter(Boolean).join(" · ") : "";
+
   return (
     <>
-      <PageHeader title={`Olá, ${ctx.user.name.split(" ")[0]}`} subtitle="Suas obras" />
-      {list.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {list.map((o) => {
-            const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
-            const st = PROJECT_STATUS[o.status];
-            return (
-              <Link key={o.id} href={`/app/obras/${o.id}`} className="card block p-5 transition hover:shadow-md">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="font-semibold text-slate-900">{o.name}</div>
-                  <Badge tone={st.tone}>{st.label}</Badge>
-                </div>
-                <div className="mt-1 text-sm text-slate-500">{o.clientName}</div>
-                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
-                </div>
-                <div className="mt-1 text-xs text-slate-500">
-                  {o.done}/{o.total} etapas{o.startDate ? ` · ${o.startDate.split("-").reverse().join("/")} a ${(o.endDate ?? "").split("-").reverse().join("/")}` : ""}
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="card">
-          <Empty title="Nenhuma obra com você agora" text="Quando o gestor colocar você como responsável por uma obra, ela aparece aqui." />
-        </div>
-      )}
+      <PageHeader
+        title={`Olá, ${ctx.user.name.split(" ")[0]}`}
+        subtitle={new Date().toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long" })}
+        actions={
+          <Link href="/app/agenda" className="btn-secondary">
+            Ver minha agenda
+          </Link>
+        }
+      />
+      <section className="mb-8">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Hoje</h2>
+        {todayItems.length ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            {todayItems.map((o) => {
+              const d = details.find((x) => x.id === o.id);
+              const addr = addressOf(d?.address as Record<string, string>);
+              return (
+                <Link key={o.id} href={o.href} className="card block border-l-4 border-l-brand p-5 transition hover:shadow-md">
+                  <div className="text-lg font-semibold text-slate-900">{o.clientName}</div>
+                  <div className="text-sm text-slate-500">{o.name}</div>
+                  <dl className="mt-3 space-y-1.5 text-sm">
+                    <div>
+                      🕑 {o.workStart} às {o.workEnd}
+                      {o.siteType ? ` · ${o.siteType}` : ""}
+                    </div>
+                    {addr && <div>📍 {addr}</div>}
+                    {d?.next && (
+                      <div>
+                        🔨 Próxima etapa: <strong>{d.next}</strong>
+                      </div>
+                    )}
+                  </dl>
+                  {d?.siteNotes && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">⚠️ {d.siteNotes}</p>}
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="card p-6 text-sm text-slate-500">Nenhuma obra sua marcada para hoje.</div>
+        )}
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card title="Próximos dias" className="lg:col-span-2" padded={false}>
+          {upcoming.length ? (
+            <ul className="divide-y divide-slate-100">
+              {upcoming.slice(0, 10).map(({ day, items }) => (
+                <li key={day} className="flex gap-4 px-5 py-3">
+                  <span className="w-32 shrink-0 text-sm font-medium text-slate-700">{dayLabel(day)}</span>
+                  <span className="space-y-1 text-sm">
+                    {items.map((o) => (
+                      <Link key={o.id} href={o.href} className="block hover:text-brand">
+                        {o.clientName} <span className="text-slate-400">· {o.workStart}–{o.workEnd}</span>
+                      </Link>
+                    ))}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="px-5 py-6 text-sm text-slate-500">Nada marcado nas próximas duas semanas.</p>
+          )}
+        </Card>
+        <Card title="Atenção">
+          {paused.length || undated.length ? (
+            <ul className="space-y-3 text-sm">
+              {paused.map((o) => (
+                <li key={o.id}>
+                  <Badge tone="amber">Pausada</Badge>{" "}
+                  <Link href={`/app/obras/${o.id}`} className="hover:text-brand">
+                    {o.clientName}
+                  </Link>
+                </li>
+              ))}
+              {undated.map((o) => (
+                <li key={o.id}>
+                  <Badge>Sem data</Badge>{" "}
+                  <Link href={`/app/obras/${o.id}`} className="hover:text-brand">
+                    {o.clientName}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-slate-500">Tudo em dia. {all.length ? `${all.length} ${all.length === 1 ? "obra" : "obras"} com você.` : "Nenhuma obra com você agora."}</p>
+          )}
+        </Card>
+      </div>
     </>
   );
 }

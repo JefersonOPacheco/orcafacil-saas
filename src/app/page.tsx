@@ -324,6 +324,24 @@ export default async function Home() {
               })}
             </div>
             {v.plans.note && <p className="mt-8 text-center text-sm text-slate-500">{v.plans.note}</p>}
+            {v.extras.show && v.extras.items.some((x) => x.name.trim()) && (
+              <div className="mx-auto mt-14 max-w-4xl">
+                <h3 className="text-center text-xl font-bold text-slate-900">{v.extras.title}</h3>
+                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                  {v.extras.items
+                    .filter((x) => x.name.trim())
+                    .map((x) => (
+                      <div key={x.name} className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5">
+                        <div>
+                          <div className="font-semibold text-slate-900">{x.name}</div>
+                          {x.description && <p className="mt-1 text-sm text-slate-600">{x.description}</p>}
+                        </div>
+                        <div className="shrink-0 text-right text-sm font-bold text-blue-700">{x.price ? (/^\d/.test(x.price) ? `R$ ${x.price}` : x.price) : "Sob consulta"}</div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}

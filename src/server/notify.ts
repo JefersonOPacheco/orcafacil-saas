@@ -8,6 +8,7 @@ import { ActionError } from "./auth";
 import { formatMoney, formatNumber, unitShort } from "@/lib/calc";
 import { formatPhone } from "@/lib/br";
 import { trackUrl } from "./tracking";
+import { planOf } from "@/lib/plans";
 
 /**
  * Avisos por e-mail. Todos são "melhor esforço": se o e-mail falhar,
@@ -216,7 +217,8 @@ export async function sendSignedCopyToClient(companyId: string, budgetId: string
     const [brand, b] = await Promise.all([brandOf(companyId), budgetInfo(budgetId)]);
     if (!b?.clientEmail) return;
     const [proj] = await db.select({ token: schema.projects.trackToken }).from(schema.projects).where(eq(schema.projects.budgetId, budgetId));
-    const track = proj?.token ? await trackUrl(proj.token) : null;
+    const [co] = await db.select({ plan: schema.companies.plan }).from(schema.companies).where(eq(schema.companies.id, companyId));
+    const track = proj?.token && planOf(co?.plan).features.projects ? await trackUrl(proj.token) : null;
     const { html, text } = brandedEmail({
       brand,
       title: "Proposta aprovada — obrigado!",
