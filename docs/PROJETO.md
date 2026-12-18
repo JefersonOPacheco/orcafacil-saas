@@ -1,0 +1,199 @@
+# OrçaFácil — memória do projeto
+
+> **Leia isto primeiro em qualquer conversa nova.** Este arquivo guarda o que o sistema faz, como está montado, as decisões combinadas com o dono e o que falta. Atualize-o a cada entrega (seção "Histórico" e "Próximos passos").
+>
+> Última atualização: **18/12/2026**.
+
+---
+
+## 1. O que é
+
+SaaS multiempresa para **empresas de reforma, drywall e construção**. O dono da plataforma (Jeferson) vende o sistema para várias empresas. Cada empresa cliente tem:
+
+- **site público próprio** (`/nome-da-empresa`) editável pelo painel;
+- **orçamentos** com cálculo de material pela metragem, margem, frete e prazo;
+- **proposta online** com assinatura digital do cliente final;
+- **obras** com etapas, fotos e link de acompanhamento para o cliente;
+- **equipe** com perfis e permissões, agenda, desempenho, exportações.
+
+O dono da plataforma tem a área **/plataforma**: empresas, planos e cobrança manual, chamados de suporte, interessados e a página de vendas (vitrine em `/`).
+
+Endereços:
+- Produção: https://orcafacil-saas.vercel.app (vitrine em `/`, área master em `/plataforma`, empresa de demonstração em `/demo`).
+- Código: GitHub `JefersonOPacheco/orcafacil-saas` (branch `main`; cada push publica na Vercel).
+
+---
+
+## 2. Infraestrutura (custo baixo)
+
+| Peça | Serviço | Observação |
+|---|---|---|
+| Hospedagem | **Vercel** (plano Hobby) | Projeto `orcafacil-saas`. Antes de cobrar clientes, passar para o **Pro** (Hobby não permite uso comercial). |
+| Banco | **Neon** Postgres (gratuito, 0,5 GB) | Migrações rodam sozinhas no build (`scripts/migrate.mjs`). |
+| E-mail | **Gmail SMTP** (senha de app) | Remetente: conta Gmail do dono. |
+| Mapas/frete | ViaCEP + OpenStreetMap (Nominatim) + OSRM | Gratuitos, com cache na tabela `geo_cache`. |
+| Fotos | Dentro do Postgres (WebP comprimido) | ~200 KB por foto; limite de 80 por obra. Se crescer, mover para Vercel Blob/R2. |
+
+**Variáveis de ambiente na Vercel** (só os nomes; os valores ficam na Vercel, nunca no código):
+`DATABASE_URL`, `SETUP_TOKEN`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `APP_URL`. Opcional: `GEO_CONTACT` (contato enviado ao OpenStreetMap; se vazio usa `SMTP_USER`).
+
+---
+
+## 3. Tecnologia e organização do código
+
+- **Next.js 15** (App Router, server actions), **React 19**, **TypeScript**, **Tailwind** (cores da marca por variáveis CSS).
+- **Drizzle ORM** + `pg`. Esquema em `src/db/schema.ts`; migrações em `drizzle/` (geradas com `npm run db:generate`; dados ajustados à mão no fim do SQL quando preciso).
+- Autenticação própria: bcrypt, sessões no banco (cookie só com token), limite de tentativas, troca de senha obrigatória no 1º acesso, "esqueci a senha" por e-mail.
+- Dinheiro sempre em **centavos**. Motor de cálculo puro em `src/lib/calc.ts` (usado no navegador e no servidor).
+
+Pastas principais:
+
+| Pasta | Conteúdo |
+|---|---|
+| `src/server/` | Regras de negócio (só servidor). Ex.: `budgets.ts`, `clients-projects.ts`, `tracking.ts` (acompanhamento e fotos), `agenda.ts`, `geo.ts` (distância), `permissions.ts` (colaborador), `plan.ts` (planos), `support.ts` (chamados), `notify.ts`/`email.ts` (e-mails), `exports.ts`. |
+| `src/actions/` | Server actions chamadas pelas telas. |
+| `src/lib/` | Código comum: `calc.ts`, `br.ts` (CPF/CNPJ/telefone/CEP), `plans.ts`, `site-schema.ts` (configurações da empresa e conteúdo do site), `vitrine-schema.ts`, `schedule.ts`. |
+| `src/app/app/` | Painel da empresa. |
+| `src/app/plataforma/` | Área master. |
+| `src/app/[slug]/` | Site público da empresa. |
+| `src/app/p/[token]/` | Proposta para o cliente assinar. |
+| `src/app/acompanhar/[token]/` | Acompanhamento da obra pelo cliente. |
+| `tests/` | Testes (Vitest): `integration.test.ts` (banco real), `calc.test.ts`, `br.test.ts`. |
+
+Regras gerais do código:
+- Toda consulta filtra por `companyId` (isolamento entre empresas).
+- Visibilidade de orçamentos: `budgetScope` em `src/server/budgets.ts` (dono vê tudo; gestor vê os dele, da equipe e pedidos sem dono; colaborador vê os dele — se a empresa liberar).
+- Textos da interface em português simples, sem jargão.
+
+---
+
+## 4. Perfis, permissões e planos
+
+**Perfis da empresa:**
+- **Administrador**: tudo.
+- **Gestor**: orçamentos dele e da equipe, aprovações, clientes, obras, agenda, desempenho.
+- **Colaborador**: por padrão **só as obras em que é responsável** (painel "Hoje", "Minha agenda"). A empresa pode liberar em *Configurações → Equipe e permissões*:
+  - montar orçamentos e ver valores (gestor aprova antes de ir ao cliente);
+  - ver e cadastrar clientes;
+  - concluir etapas e enviar fotos das obras em que é responsável.
+- Colaborador nunca vê: link de acompanhamento do cliente, valor da proposta na obra (sem permissão), agenda da equipe, desempenho, configurações.
+
+**Planos** (`src/lib/plans.ts`, escolhidos pelo dono em /plataforma → empresa → "Plano e cobrança"):
+
+| | Essencial | Profissional | Empresa |
+|---|---|---|---|
+| Site, orçamentos ilimitados, proposta com assinatura | ✓ | ✓ | ✓ |
+| Perfil de gestor (aprovação) | ✕ | ✓ | ✓ |
+| Obras, fotos, acompanhamento, agenda | ✕ | ✓ | ✓ |
+| Desempenho | ✕ | ✓ | ✓ |
+| Usuários | 3 + extras | 10 + extras | sem limite |
+
+- Plano **Empresa** existe no sistema mas está **fora da vitrine** (decisão: começar pequeno).
+- **Usuários extras** vendidos à parte em pacotes de 5 (campo "Usuários extras").
+- Cobrança **manual** por enquanto: campo "Pago até" + observações; botão **Suspender/Reativar** (suspensa: ninguém entra e o site sai do ar).
+- **Implantação assistida** (cadastrar materiais, preços, kits e equipe + treinamento) é vendida à parte, pagamento único.
+- Empresas antigas ficaram no Profissional.
+
+---
+
+## 5. Funcionalidades por área
+
+### Orçamento
+- Cliente novo ou cadastrado; endereço com busca de CEP.
+- Serviço com preço do catálogo (fonte única de preço: site = orçamento).
+- **Materiais**: kits calculam quantidades pela metragem (consumo, perda, embalagem); catálogo por SKU; itens avulsos.
+- **Quem compra o material**: a empresa (entra no total, com **margem %** e **frete**) ou o cliente (lista separada, **só material e quantidade, sem preços**, com copiar e enviar pelo WhatsApp).
+- **Margem sobre materiais**: padrão da empresa, ajustável por proposta. Custo/margem/lucro ficam escondidos em "▸ Detalhes internos" (dá para montar com o cliente olhando).
+- **Frete**: valor por km × km (ida e volta opcional), com **frete mínimo**. Distância de carro calculada entre a saída do material e a obra (CEP + número), com link "Conferir no Google Maps"; km e valor editáveis.
+- **Prazo e local** (obrigatório antes de enviar ou mandar para aprovação): início, término, dias da semana, horário, tipo de local (casa, casa em condomínio, apartamento, comércio, escritório, galpão, obra nova, outro) e regras de acesso. Aviso de sobreposição com a agenda.
+- Desconto com limite para colaborador; validade; observações.
+- Fluxo: rascunho → aprovação do gestor → envio (link) → cliente abre (registramos) → assina ou recusa → vira obra.
+- **Excluir** (só administrador): apaga o orçamento **e a obra dele** (etapas e fotos); fica no histórico **Orçamentos → Excluídos**.
+
+### Proposta do cliente (`/p/[token]`)
+Marca da empresa, itens, frete, total, prazo e execução, condições, assinatura com o dedo (data, hora, IP, código de verificação), cópia assinada por e-mail com link de acompanhamento da obra.
+
+### Obras
+- Criadas quando o cliente assina, com as etapas padrão do serviço (medição já concluída) e o prazo/dias/horário da proposta.
+- Etapas, responsável, datas, anotações; **pausar** (motivo interno) e **retomar**; cancelar (justificativa obrigatória); **excluir** (só administrador, vai para o histórico).
+- **Fotos** por etapa (reduzidas no celular antes do envio).
+- **Link de acompanhamento** para o cliente: etapas, fotos em tela cheia, dias/horário, WhatsApp da empresa. Expira X dias após concluir (padrão 30, configurável). As fotos continuam guardadas.
+
+### Agenda
+- Gestor/dono: calendário do mês com obras e propostas enviadas (tracejado), limite de obras por dia (amarelo no limite, vermelho acima), obras pausadas não contam.
+- Colaborador: **Minha agenda** só com as obras dele; painel **Hoje** com endereço, horário, regras do local e próxima etapa.
+
+### Painel
+Cards: em elaboração, aguardando cliente, aceitos, **recusados (com %)**, taxa de fechamento; gráfico de 6 meses; o que precisa de atenção; primeiros passos.
+
+### Configurações da empresa (abas)
+Dados da empresa · Propostas · Materiais e frete (margem, valor por km, mínimo, ida e volta, **saída do material** = "mesmo endereço da empresa" ou outro) · Obras e agenda · Equipe e permissões (perfis, permissões do colaborador, departamentos).
+
+### Site da empresa (`/[slug]`)
+Topo com título, botões de orçamento e WhatsApp, **simulador de preço** (serviço + m² → estimativa → formulário já preenchido), números da empresa (só reais; desligado por padrão), serviços com preço, diferenciais, como funciona, "Você acompanha tudo pelo celular", trabalhos com filtro, sobre, depoimentos, dúvidas, formulário de orçamento, barra fixa no celular. Tudo editável em **Meu site e marca**.
+
+### Suporte
+Aba **Suporte** em todas as empresas: chamado com tipo (erro, dúvida, sugestão, plano e cobrança), descrição e **print**; o sistema guarda a tela de origem e o aparelho. O dono responde em **/plataforma → Chamados**; avisos por e-mail para os dois lados. Colaborador vê só os chamados dele.
+
+### Outros
+CPF/CNPJ/telefone/CEP com máscara e validação; exportação Excel/CSV; importação de materiais por SKU; app instalável (PWA); dados atualizados ao voltar para o app (evita ver coisa já excluída).
+
+---
+
+## 6. Decisões combinadas com o dono
+
+- Empresa de teste é **criada pelo dono** (sem cadastro sozinho).
+- Começar pequeno: **plano Empresa fora da vitrine**; mais usuários vendidos em pacotes; importação vendida como **implantação assistida**.
+- Colaborador restrito por padrão; cada empresa libera o que quiser.
+- Etapas e fotos por padrão são do gestor.
+- Cliente que compra o material não recebe preços.
+- Tirante (arame nº 10) contado **por unidade** (1,2 por m² de forro), não por kg.
+- Frete sugerido para SP: ~R$ 3,00/km ida e volta, mínimo ~R$ 100 (estimativa; ajustar com os depósitos).
+- Margem sugerida de materiais: 15–20% (até 25–30% em obra pequena).
+- Excluir orçamento apaga a obra junto, com histórico só para o administrador.
+- **Não fazer**: avisar o responsável na hora em que o cliente abre a proposta (o dono não quis).
+
+---
+
+## 7. Como trabalhar no projeto
+
+```bash
+npm install
+npm run typecheck && npx eslint src --quiet   # tipos e lint
+npm test                                       # precisa de um Postgres local (DATABASE_URL de teste)
+npm run db:generate                            # depois de mudar src/db/schema.ts
+git push                                       # publica na Vercel (migrações rodam no build)
+```
+
+- Ambiente local usado até aqui: Postgres 16 local, `npm run seed:dev` cria empresas de exemplo (`drywall-prime`, contas `@prime.test`, dono da plataforma `dono@plataforma.test` — só para desenvolvimento).
+- Testes de tela (Playwright) ficaram fora do repositório; os testes de integração cobrem as regras principais (53 testes em 18/12/2026).
+- Nunca commitar `.env` nem senhas. Senhas reais só nas variáveis da Vercel.
+
+---
+
+## 8. Próximos passos (ver também `MELHORIAS.md`)
+
+1. Aviso automático quando o "Pago até" vencer e bloqueio depois de alguns dias.
+2. Cobrança automática (Asaas ou Mercado Pago: Pix e boleto).
+3. Domínio próprio por empresa (domínio ~R$ 40/ano pago pela empresa).
+4. Nova versão de proposta já enviada (ligar versões).
+5. Agenda de visitas técnicas e medições.
+6. Financeiro simples (sinal e parcelas por obra).
+7. Depoimentos reais na página de vendas.
+
+Pendências de configuração do dono: WhatsApp e preços na Página de vendas (remover o plano "Empresa" se ainda aparecer); completar a empresa `/demo`; repositório GitHub **privado**; Vercel Pro antes de cobrar; preencher endereço, frete e margem da empresa.
+
+---
+
+## 9. Histórico de entregas
+
+**17/12/2026** — Sistema reconstruído do zero como SaaS multiempresa; deploy (GitHub + Neon + Vercel); e-mails por Gmail; departamentos e matrícula; SKU de materiais; exportações; desempenho; PWA; página de vendas com interessados.
+
+**18/12/2026**
+- CPF/CNPJ/telefone formatados; material por conta do cliente; link de acompanhamento com fotos.
+- Margem e frete por km; prazo/dias/horário/local obrigatórios; agenda; tirante por unidade.
+- Obra pausada; exclusão de orçamento; recusados com %; saída do material separada; detalhes internos escondidos; frete mínimo e link do Google Maps.
+- Permissões do colaborador; perfil na escolha do responsável.
+- Configurações em abas; site da empresa redesenhado.
+- Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
+- Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.

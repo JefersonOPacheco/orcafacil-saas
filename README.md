@@ -1,5 +1,7 @@
 # OrçaFácil — orçamentos, propostas e obras para empresas de serviço
 
+> Memória completa do projeto (funcionalidades, decisões e próximos passos): veja **[docs/PROJETO.md](docs/PROJETO.md)**.
+
 Plataforma para várias empresas (multiempresa). Cada empresa cliente tem:
 
 - **Site público próprio** em `seudominio.com/nome-da-empresa`, com logo, cores, fontes, textos, fotos, portfólio, serviços, perguntas frequentes, depoimentos, contato e botão de WhatsApp editáveis pelo painel.
@@ -21,7 +23,7 @@ E você, dono da plataforma, tem o painel **/plataforma** para cadastrar empresa
 | Dono da plataforma | Cadastra e gerencia empresas clientes (`/plataforma`). |
 | Administrador | Tudo dentro da empresa: preços, site, equipe, todos os orçamentos. |
 | Gestor | Orçamentos próprios e da equipe dele; aprova, envia ao cliente, cuida das obras. |
-| Colaborador | Cria orçamentos e envia para o gestor aprovar. Desconto limitado. |
+| Colaborador | Por padrão, acompanha as obras em que é responsável; a empresa pode liberar orçamentos, clientes e etapas/fotos. |
 | Cliente final | Não precisa de conta: abre o link da proposta e assina. |
 
 ## Segurança
