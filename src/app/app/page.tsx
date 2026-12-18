@@ -20,6 +20,9 @@ const PERIODS = [
   { v: "0", label: "Tudo" },
 ];
 
+
+export const metadata = { title: "Painel" };
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ periodo?: string; erro?: string }> }) {
   const ctx = await requireCompany();
   if (!(await can(ctx, "budgets"))) return <CollaboratorHome ctx={ctx} />;
