@@ -76,7 +76,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen bg-slate-50">
       <RefreshOnFocus />
-      <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+      {/* Sem efeito de vidro (backdrop-blur) aqui: ele prende a gaveta do menu do celular dentro do topo. */}
+      <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white">
         {/* Linha fina na cor da marca do OrçaFácil */}
         <div className="h-[3px]" style={{ background: `linear-gradient(90deg, ${accent}, color-mix(in srgb, ${accent} 45%, #ffffff))` }} />
         <div className="flex h-16 items-center gap-2 px-3 sm:gap-4 sm:px-5">
