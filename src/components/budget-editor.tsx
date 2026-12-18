@@ -118,7 +118,10 @@ export function BudgetEditor({
   const [assignedToId, setAssignedToId] = useState(initial.assignedToId ?? "");
   const [materialsMode, setMaterialsMode] = useState<"INCLUDED" | "CLIENT">(initial.materialsMode ?? "INCLUDED");
   const clientBuys = materialsMode === "CLIENT";
+  // Custo, margem e lucro ficam escondidos: dá para montar a proposta com o cliente olhando.
+  const [showProfit, setShowProfit] = useState(false);
   const [markup, setMarkup] = useState(String(initial.materialsMarkupPercent ?? (initial.id ? 0 : planning.markupDefault)).replace(".", ","));
+  const markupPct = clientBuys ? 0 : parseDecimal(markup);
   const [freightKm, setFreightKm] = useState(initial.freightKm != null ? String(initial.freightKm).replace(".", ",") : "");
   const [freight, setFreight] = useState(initial.freightCents ? centsToInput(initial.freightCents) : "");
   const ca = planning.companyAddress;
@@ -442,8 +445,8 @@ export function BudgetEditor({
                   <tr>
                     <th>Item</th>
                     <th className="w-24">Qtd</th>
-                    <th className="w-32">{clientBuys ? "Preço ref." : "Custo un."}</th>
-                    <th className="w-28 text-right">{!clientBuys && parseDecimal(markup) > 0 ? "Total c/ margem" : "Total"}</th>
+                    <th className="w-32">{clientBuys ? "Preço ref." : showProfit ? "Custo un." : "Preço un."}</th>
+                    <th className="w-28 text-right">Total</th>
                     <th className="w-10" />
                   </tr>
                 </thead>
@@ -468,7 +471,9 @@ export function BudgetEditor({
                       </td>
                       <td>
                         {it.materialId ? (
-                          <span className="tabular-nums text-slate-600">{formatMoney(parseMoneyToCents(it.unitPrice))}</span>
+                          <span className="tabular-nums text-slate-600">
+                            {formatMoney(showProfit ? parseMoneyToCents(it.unitPrice) : Math.round(parseMoneyToCents(it.unitPrice) * (1 + markupPct / 100)))}
+                          </span>
                         ) : (
                           <input
                             className="input px-2 py-1"
@@ -504,7 +509,7 @@ export function BudgetEditor({
                     <optgroup key={cat} label={cat}>
                       {ms.map((m) => (
                         <option key={m.id} value={m.id}>
-                          {m.sku} · {m.name} ({m.packageLabel}) — {formatMoney(m.priceCents)}
+                          {m.sku} · {m.name} ({m.packageLabel}) — {formatMoney(showProfit ? m.priceCents : Math.round(m.priceCents * (1 + markupPct / 100)))}
                         </option>
                       ))}
                     </optgroup>
@@ -530,20 +535,32 @@ export function BudgetEditor({
           </div>
           {!clientBuys && (
             <div className="mt-5 grid gap-4 border-t border-slate-100 pt-5">
-              <div className="grid gap-4 sm:grid-cols-3">
-                <Input
-                  label="Margem sobre materiais (%)"
-                  value={markup}
-                  onChange={setMarkup}
-                  inputMode="decimal"
-                  placeholder="0"
-                  hint={`Padrão da empresa: ${formatNumber(planning.markupDefault)}%. O cliente vê só o preço final.`}
-                />
-                <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 sm:col-span-2">
-                  <div className="text-xs font-medium uppercase tracking-wide text-emerald-700">Só para você</div>
-                  Custo dos materiais <strong>{formatMoney(totals.materialsCostCents)}</strong> · vendido por <strong>{formatMoney(totals.materialsCents)}</strong> · lucro{" "}
-                  <strong>{formatMoney(totals.materialsCents - totals.materialsCostCents)}</strong>
-                </div>
+              <div>
+                <button
+                  type="button"
+                  onClick={() => setShowProfit(!showProfit)}
+                  aria-expanded={showProfit}
+                  className="text-xs text-slate-400 hover:text-slate-600"
+                  title="Mostra custo, margem e lucro dos materiais"
+                >
+                  {showProfit ? "▾ Ocultar detalhes internos" : "▸ Detalhes internos"}
+                </button>
+                {showProfit && (
+                  <div className="mt-3 grid gap-4 sm:grid-cols-3">
+                    <Input
+                      label="Margem sobre materiais (%)"
+                      value={markup}
+                      onChange={setMarkup}
+                      inputMode="decimal"
+                      placeholder="0"
+                      hint={`Padrão da empresa: ${formatNumber(planning.markupDefault)}%.`}
+                    />
+                    <div className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-900 sm:col-span-2">
+                      Custo dos materiais <strong>{formatMoney(totals.materialsCostCents)}</strong> · vendido por <strong>{formatMoney(totals.materialsCents)}</strong> · lucro{" "}
+                      <strong>{formatMoney(totals.materialsCents - totals.materialsCostCents)}</strong>
+                    </div>
+                  </div>
+                )}
               </div>
 
               <div>
@@ -739,7 +756,7 @@ export function BudgetEditor({
               Lista de compra do cliente: {items.length} {items.length === 1 ? "item" : "itens"} (vai sem preços). Referência interna: cerca de {formatMoney(totals.materialsCents)}.
             </p>
           )}
-          {!clientBuys && totals.materialsCents > totals.materialsCostCents && (
+          {showProfit && !clientBuys && totals.materialsCents > totals.materialsCostCents && (
             <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Lucro nos materiais: {formatMoney(totals.materialsCents - totals.materialsCostCents)} (o cliente não vê).</p>
           )}
           {(!startDate || !endDate) && <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-900">Falta combinar o início e o término previstos (seção 5) para poder enviar ao cliente.</p>}
