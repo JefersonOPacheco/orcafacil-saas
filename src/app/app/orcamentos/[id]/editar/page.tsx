@@ -30,6 +30,8 @@ export default async function EditBudgetPage({ params }: { params: Promise<{ id:
           extraCents: b.extraCents,
           extraLabel: b.extraLabel,
           discountPercent: b.discountPercent,
+          materialsMode: b.materialsMode,
+          materialsShowPrices: b.materialsShowPrices,
           validityDays: b.validityDays,
           notes: b.notes,
           address: b.address,

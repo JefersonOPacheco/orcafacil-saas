@@ -3,6 +3,7 @@ import { requireCompany } from "@/server/auth";
 import { listClients } from "@/server/clients-projects";
 import { Card, Empty, PageHeader, formatDate } from "@/components/ui";
 import { ExportButtons } from "@/components/export-buttons";
+import { formatPhone } from "@/lib/br";
 
 export const metadata = { title: "Clientes" };
 
@@ -48,7 +49,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                         {c.name}
                       </Link>
                     </td>
-                    <td className="text-slate-600">{[c.phone, c.email].filter(Boolean).join(" · ") || "—"}</td>
+                    <td className="text-slate-600">{[formatPhone(c.phone), c.email].filter(Boolean).join(" · ") || "—"}</td>
                     <td className="hidden text-slate-600 md:table-cell">{c.address?.city ?? "—"}</td>
                     <td className="text-right tabular-nums">{c.budgets}</td>
                     <td className="hidden text-slate-500 sm:table-cell">{formatDate(c.createdAt)}</td>

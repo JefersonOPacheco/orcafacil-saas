@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveContentAction, saveThemeAction } from "@/actions/site";
 import { FONT_OPTIONS, themeCssVars, type FontKey, type SiteContent, type Theme } from "@/lib/site-schema";
 import { cn } from "./ui";
+import { applyMask } from "@/components/masked-input";
 
 function useSaver(fn: (p: unknown) => Promise<{ ok: boolean; error?: string }>) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -329,8 +330,8 @@ export function ContentEditor({ initial }: { initial: SiteContent }) {
 
       <Block title="Contato e redes">
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextIn label="Telefone" value={c.contact.phone} onChange={(v) => up("contact", { phone: v })} />
-          <TextIn label="WhatsApp (com DDD)" value={c.contact.whatsapp} onChange={(v) => up("contact", { whatsapp: v })} hint="Ex.: 11 99999-9999" />
+          <TextIn label="Telefone" value={c.contact.phone} onChange={(v) => up("contact", { phone: applyMask("phone", v) })} />
+          <TextIn label="WhatsApp (com DDD)" value={c.contact.whatsapp} onChange={(v) => up("contact", { whatsapp: applyMask("phone", v) })} hint="Ex.: 11 99999-9999" />
           <TextIn label="E-mail" value={c.contact.email} onChange={(v) => up("contact", { email: v })} />
           <TextIn label="Horário de atendimento" value={c.contact.hours} onChange={(v) => up("contact", { hours: v })} />
           <TextIn label="Endereço" value={c.contact.address} onChange={(v) => up("contact", { address: v })} />

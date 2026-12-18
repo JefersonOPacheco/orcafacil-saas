@@ -53,6 +53,11 @@ export default async function PublicProposal({ params }: { params: Promise<{ tok
           <div className="no-print rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900">
             <div className="text-lg font-semibold">Proposta aprovada. Obrigado!</div>
             <p className="text-sm">Assinada em {formatDate(budget.clientSignedAt, true)}. A {company.name} vai entrar em contato para combinar o início.</p>
+            {budget.project?.trackToken && budget.project.status !== "CANCELLED" && (
+              <a href={`/acompanhar/${budget.project.trackToken}`} className="mt-3 inline-block rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+                Acompanhar a obra →
+              </a>
+            )}
           </div>
         )}
         {budget.status === "DECLINED" && (

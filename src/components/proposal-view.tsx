@@ -2,6 +2,13 @@ import type { CompanySettings } from "@/server/settings";
 import type { BudgetDetails } from "@/server/budgets";
 import { formatMoney, formatNumber, unitShort } from "@/lib/calc";
 import { formatDate } from "./ui";
+import { ShoppingListActions } from "./shopping-list-actions";
+import { formatDocument, formatPhone, onlyDigits } from "@/lib/br";
+
+function docLabel(d: string) {
+  const n = onlyDigits(d).length;
+  return n === 11 ? "CPF" : n === 14 ? "CNPJ" : "Documento";
+}
 
 function addressLine(a: Record<string, string | undefined> | null | undefined) {
   if (!a) return "";
@@ -18,6 +25,18 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
   const expires = budget.expiresAt ?? new Date(new Date(issued).getTime() + budget.validityDays * 86400_000);
   const contact = content.contact;
   const addr = addressLine(budget.address as Record<string, string>);
+  const clientBuys = budget.materialsMode === "CLIENT" && budget.items.length > 0;
+  const tableItems = clientBuys ? [] : budget.items;
+  const listText = clientBuys
+    ? [
+        `Lista de materiais — proposta nº ${budget.number} (${business.legalName || companyName})`,
+        addr ? `Obra: ${addr}` : "",
+        "",
+        ...budget.items.map((i) => `• ${formatNumber(i.quantity)} × ${i.name} (${i.unitLabel})`),
+      ]
+        .filter((l, idx) => l !== "" || idx === 2)
+        .join("\n")
+    : "";
 
   return (
     <article className="print-card card overflow-hidden bg-white text-slate-800" style={{ ["--tw-ring-color" as string]: "transparent" }}>
@@ -31,8 +50,8 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
           )}
           <div className="min-w-0 break-words text-sm">
             <div className="text-base font-bold text-slate-900">{business.legalName || companyName}</div>
-            {business.document && <div className="text-slate-500">CNPJ/CPF {business.document}</div>}
-            <div className="text-slate-500">{[contact.phone || contact.whatsapp, contact.email].filter(Boolean).join(" · ")}</div>
+            {business.document && <div className="text-slate-500">{docLabel(business.document)} {formatDocument(business.document)}</div>}
+            <div className="text-slate-500">{[formatPhone(contact.phone || contact.whatsapp), contact.email].filter(Boolean).join(" · ")}</div>
             {contact.address && <div className="text-slate-500">{contact.address}</div>}
           </div>
         </div>
@@ -48,8 +67,8 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Cliente</div>
           <div className="mt-1 font-semibold text-slate-900">{budget.client?.name}</div>
-          <div className="text-sm text-slate-600">{[budget.client?.phone, budget.client?.email].filter(Boolean).join(" · ")}</div>
-          {budget.client?.document && <div className="text-sm text-slate-600">Documento: {budget.client.document}</div>}
+          <div className="text-sm text-slate-600">{[formatPhone(budget.client?.phone), budget.client?.email].filter(Boolean).join(" · ")}</div>
+          {budget.client?.document && <div className="text-sm text-slate-600">{docLabel(budget.client.document)}: {formatDocument(budget.client.document)}</div>}
         </div>
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Local da obra</div>
@@ -79,14 +98,14 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
               <td className="hidden py-3 pr-2 text-right tabular-nums sm:table-cell">{formatMoney(budget.unitPriceCents)}</td>
               <td className="py-3 text-right font-medium tabular-nums">{formatMoney(budget.serviceCents)}</td>
             </tr>
-            {budget.items.length > 0 && (
+            {tableItems.length > 0 && (
               <tr>
                 <td colSpan={4} className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
                   Materiais
                 </td>
               </tr>
             )}
-            {budget.items.map((i) => (
+            {tableItems.map((i) => (
               <tr key={i.id} className="border-b border-slate-100">
                 <td className="py-2 pr-2">
                   {i.name}
@@ -113,7 +132,7 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
             <span className="text-slate-500">Serviço</span>
             <span className="tabular-nums">{formatMoney(budget.serviceCents)}</span>
           </div>
-          {budget.materialsCents > 0 && (
+          {budget.materialsCents > 0 && !clientBuys && budget.materialsMode !== "CLIENT" && (
             <div className="flex justify-between">
               <span className="text-slate-500">Materiais</span>
               <span className="tabular-nums">{formatMoney(budget.materialsCents)}</span>
@@ -135,7 +154,51 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
             <span>Total</span>
             <span className="tabular-nums">{formatMoney(budget.totalCents)}</span>
           </div>
+          {clientBuys && <p className="pt-1 text-right text-xs text-slate-500">Materiais por conta do cliente (lista abaixo).</p>}
         </div>
+
+        {clientBuys && (
+          <section className="mt-8 break-inside-avoid rounded-xl border-2 border-dashed border-slate-300 p-4 sm:p-5" aria-labelledby="lista-compra">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 id="lista-compra" className="text-base font-bold text-slate-900">
+                Lista de materiais para comprar
+              </h3>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">Não incluso no valor</span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">Quantidades calculadas para a sua obra, já com a margem de perda. Compre antes do início para não atrasar o serviço.</p>
+            <table className="mt-3 w-full text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                  <th className="py-2 pr-2">Material</th>
+                  <th className="py-2 pr-2 text-right">Qtd</th>
+                  {budget.materialsShowPrices && <th className="hidden py-2 pr-2 text-right sm:table-cell">Preço est.</th>}
+                  {budget.materialsShowPrices && <th className="py-2 text-right">Total est.</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {budget.items.map((i) => (
+                  <tr key={i.id} className="border-b border-slate-100">
+                    <td className="py-2 pr-2">
+                      {i.name}
+                      <span className="text-xs text-slate-400"> · {i.unitLabel}</span>
+                    </td>
+                    <td className="py-2 pr-2 text-right tabular-nums">{formatNumber(i.quantity)}</td>
+                    {budget.materialsShowPrices && <td className="hidden py-2 pr-2 text-right tabular-nums sm:table-cell">{formatMoney(i.unitPriceCents)}</td>}
+                    {budget.materialsShowPrices && <td className="py-2 text-right tabular-nums">{formatMoney(i.totalCents)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {budget.materialsShowPrices && (
+              <div className="mt-2 flex justify-between text-sm font-semibold text-slate-700">
+                <span>Estimativa da compra</span>
+                <span className="tabular-nums">{formatMoney(budget.materialsCents)}</span>
+              </div>
+            )}
+            {budget.materialsShowPrices && <p className="mt-1 text-xs text-slate-400">Preços de referência; podem variar conforme a loja.</p>}
+            <ShoppingListActions text={listText} />
+          </section>
+        )}
       </div>
 
       <div className="space-y-4 px-5 py-6 text-sm sm:px-8">

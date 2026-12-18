@@ -5,6 +5,7 @@ import { themeCssVars } from "@/lib/site-schema";
 import { formatMoney, unitShort } from "@/lib/calc";
 import { QuoteForm } from "@/components/quote-form";
 import { SiteMobileNav } from "@/components/site-mobile-nav";
+import { formatPhone } from "@/lib/br";
 
 export const revalidate = 60;
 
@@ -158,7 +159,7 @@ export default async function CompanySite({ params }: Props) {
                   {c.hero.ctaPrimary || "Pedir orçamento"}
                 </a>
               )}
-              {c.contact.whatsapp && <p className="mt-3 text-center text-xs text-slate-500">ou chame no WhatsApp {c.contact.whatsapp}</p>}
+              {c.contact.whatsapp && <p className="mt-3 text-center text-xs text-slate-500">ou chame no WhatsApp {formatPhone(c.contact.whatsapp)}</p>}
             </div>
           )}
         </div>
@@ -341,10 +342,10 @@ export default async function CompanySite({ params }: Props) {
           </div>
           <div className="space-y-2 text-sm">
             <div className="font-semibold text-white">Contato</div>
-            {c.contact.phone && <div>{c.contact.phone}</div>}
+            {c.contact.phone && <div>{formatPhone(c.contact.phone)}</div>}
             {wa && (
               <a href={wa} target="_blank" rel="noopener noreferrer" className="block hover:text-white">
-                WhatsApp: {c.contact.whatsapp}
+                WhatsApp: {formatPhone(c.contact.whatsapp)}
               </a>
             )}
             {c.contact.email && (

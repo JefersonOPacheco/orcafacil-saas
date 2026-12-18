@@ -72,6 +72,8 @@ export function brandedEmail(o: {
   intro: string;
   rows?: [string, string][];
   button?: { label: string; url: string };
+  /** Segundo link, mais discreto, abaixo do botão. */
+  link?: { label: string; url: string };
   note?: string;
   monoRow?: string;
 }) {
@@ -95,11 +97,12 @@ ${
     : ""
 }
 ${o.button ? `<p style="margin:20px 0"><a href="${esc(o.button.url)}" style="display:inline-block;background:${color};color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:8px;font-weight:bold">${esc(o.button.label)}</a></p>` : ""}
+${o.link ? `<p style="margin:0 0 16px"><a href="${esc(o.link.url)}" style="color:${color};font-weight:bold">${esc(o.link.label)} →</a></p>` : ""}
 ${o.note ? `<p style="margin:0;color:#64748b;font-size:13px">${esc(o.note)}</p>` : ""}
 </td></tr>
 <tr><td style="padding:14px 24px;background:#f8fafc;color:#94a3b8;font-size:12px">E-mail automático enviado pelo sistema da ${esc(o.brand.companyName)}.</td></tr>
 </table></td></tr></table></body></html>`;
-  const text = [o.title, "", o.intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), o.button ? `\n${o.button.label}: ${o.button.url}` : "", o.note ? `\n${o.note}` : ""].join("\n");
+  const text = [o.title, "", o.intro, "", ...rows.map(([k, v]) => `${k}: ${v}`), o.button ? `\n${o.button.label}: ${o.button.url}` : "", o.link ? `${o.link.label}: ${o.link.url}` : "", o.note ? `\n${o.note}` : ""].join("\n");
   return { html, text };
 }
 

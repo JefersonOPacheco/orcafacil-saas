@@ -366,6 +366,10 @@ export const budgets = pgTable(
     unknownQuantity: boolean("unknown_quantity").notNull().default(false),
     serviceCents: integer("service_cents").notNull().default(0),
     materialsCents: integer("materials_cents").notNull().default(0),
+    /** INCLUDED: a empresa fornece o material (entra no total). CLIENT: o cliente compra; a lista vai à parte, fora do total. */
+    materialsMode: text("materials_mode").$type<"INCLUDED" | "CLIENT">().notNull().default("INCLUDED"),
+    /** Na lista de compra do cliente, mostrar o preço estimado de cada material. */
+    materialsShowPrices: boolean("materials_show_prices").notNull().default(true),
     extraCents: integer("extra_cents").notNull().default(0),
     extraLabel: text("extra_label").notNull().default("Custos adicionais"),
     discountPercent: numeric("discount_percent", { precision: 5, scale: 2 }).notNull().default("0"),
@@ -465,10 +469,14 @@ export const projects = pgTable(
     cancelReason: text("cancel_reason"),
     cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
     cancelledById: uuid("cancelled_by_id").references(() => users.id, { onDelete: "set null" }),
+    /** Quando a obra foi marcada como concluída — o link de acompanhamento expira contando daqui. */
+    finishedAt: timestamp("finished_at", { withTimezone: true }),
+    /** Token do link de acompanhamento do cliente (/acompanhar/<token>). Só leitura; pode ser trocado. */
+    trackToken: text("track_token"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
-  (t) => [index("projects_company_idx").on(t.companyId), uniqueIndex("projects_budget_uq").on(t.budgetId)],
+  (t) => [index("projects_company_idx").on(t.companyId), uniqueIndex("projects_budget_uq").on(t.budgetId), uniqueIndex("projects_track_token_uq").on(t.trackToken)],
 );
 
 export const projectStages = pgTable(
@@ -486,6 +494,29 @@ export const projectStages = pgTable(
     doneAt: timestamp("done_at", { withTimezone: true }),
   },
   (t) => [index("project_stages_project_idx").on(t.projectId)],
+);
+
+/** Fotos da obra. Ficam guardadas na plataforma (WebP comprimido + miniatura), mesmo depois que o link expira. */
+export const projectPhotos = pgTable(
+  "project_photos",
+  {
+    id: id(),
+    companyId: companyRef(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => projects.id, { onDelete: "cascade" }),
+    stageId: uuid("stage_id").references(() => projectStages.id, { onDelete: "set null" }),
+    caption: text("caption").notNull().default(""),
+    mime: text("mime").notNull().default("image/webp"),
+    data: bytea("data").notNull(),
+    thumb: bytea("thumb").notNull(),
+    width: integer("width"),
+    height: integer("height"),
+    bytes: integer("bytes").notNull(),
+    createdById: uuid("created_by_id").references(() => users.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("project_photos_project_idx").on(t.projectId)],
 );
 
 export const auditLogs = pgTable(

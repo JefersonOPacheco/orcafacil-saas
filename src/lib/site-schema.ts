@@ -141,6 +141,8 @@ export const businessSchema = z.object({
   validityDays: z.coerce.number().int().min(1).max(365).default(15),
   /** Desconto máximo que um colaborador pode dar sem passar pelo gestor. */
   maxDiscountCollaborator: z.coerce.number().min(0).max(100).default(10),
+  /** Por quantos dias o link de acompanhamento continua aberto depois que a obra é concluída. */
+  trackLinkDays: z.coerce.number().int().min(1).max(365).default(30),
   paymentTerms: text(1000, "50% na aprovação e 50% na entrega."),
   proposalTerms: text(2000, "Valores válidos pelo prazo indicado. Serviços não descritos nesta proposta serão orçados à parte."),
 });

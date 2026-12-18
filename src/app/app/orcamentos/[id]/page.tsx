@@ -10,6 +10,7 @@ import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { SendPanel } from "@/components/send-panel";
 import { ProposalView } from "@/components/proposal-view";
 import { EDITABLE, STATUS_INFO, effectiveStatus, statusLabel, statusTone } from "@/lib/budget-status";
+import { formatPhone } from "@/lib/br";
 import {
   approveBudgetAction, assignBudgetAction, cancelBudgetAction, duplicateBudgetAction, rejectBudgetAction, reopenBudgetAction,
   sendBudgetAction, submitBudgetAction,
@@ -209,7 +210,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
               <Link href={`/app/clientes/${b.client?.id}`} className="font-medium hover:text-brand">
                 {b.client?.name}
               </Link>
-              <div className="text-slate-500">{b.client?.phone}</div>
+              <div className="text-slate-500">{formatPhone(b.client?.phone)}</div>
               <div className="text-slate-500">{b.client?.email}</div>
             </div>
           </Card>

@@ -6,6 +6,8 @@ import { calculateBudget, centsToInput, expandKit, formatMoney, formatNumber, pa
 import { saveBudgetAction } from "@/actions/budgets";
 import { searchClientsAction } from "@/actions/clients";
 import { cn } from "./ui";
+import { formatPhone } from "@/lib/br";
+import { MaskedInput } from "@/components/masked-input";
 
 type Service = { id: string; name: string; unit: string; priceCents: number; active: boolean };
 type Material = { id: string; sku: string; name: string; category: string; packageLabel: string; priceCents: number; active: boolean };
@@ -23,6 +25,8 @@ export type EditorInitial = {
   extraCents?: number;
   extraLabel?: string;
   discountPercent?: number;
+  materialsMode?: "INCLUDED" | "CLIENT";
+  materialsShowPrices?: boolean;
   validityDays?: number;
   notes?: string;
   address?: Address;
@@ -86,6 +90,9 @@ export function BudgetEditor({
   const [validity, setValidity] = useState(String(initial.validityDays ?? defaultValidity));
   const [notes, setNotes] = useState(initial.notes ?? "");
   const [assignedToId, setAssignedToId] = useState(initial.assignedToId ?? "");
+  const [materialsMode, setMaterialsMode] = useState<"INCLUDED" | "CLIENT">(initial.materialsMode ?? "INCLUDED");
+  const [showPrices, setShowPrices] = useState(initial.materialsShowPrices ?? true);
+  const clientBuys = materialsMode === "CLIENT";
 
   const totals = useMemo(
     () =>
@@ -95,8 +102,9 @@ export function BudgetEditor({
         items: items.map((i) => ({ name: i.name, unitLabel: i.unitLabel, quantity: parseDecimal(i.quantity), unitPriceCents: parseMoneyToCents(i.unitPrice) })),
         extraCents: parseMoneyToCents(extra),
         discountPercent: parseDecimal(discount),
+        materialsIncluded: materialsMode === "INCLUDED",
       }),
-    [service, qty, items, extra, discount],
+    [service, qty, items, extra, discount, materialsMode],
   );
 
   const serviceKits = kits.filter((k) => !k.serviceId || k.serviceId === serviceId);
@@ -190,6 +198,8 @@ export function BudgetEditor({
       extraCents: parseMoneyToCents(extra),
       extraLabel,
       discountPercent: parseDecimal(discount),
+      materialsMode,
+      materialsShowPrices: showPrices,
       validityDays: Number(validity) || defaultValidity,
       notes,
       address,
@@ -235,9 +245,15 @@ export function BudgetEditor({
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <Input label="Nome completo *" value={newClient.name} onChange={(v) => setNewClient({ ...newClient, name: v })} />
-              <Input label="Telefone / WhatsApp" value={newClient.phone} onChange={(v) => setNewClient({ ...newClient, phone: v })} inputMode="tel" />
+              <label className="block">
+                <span className="label">Telefone / WhatsApp</span>
+                <MaskedInput mask="phone" value={newClient.phone} onValue={(v) => setNewClient({ ...newClient, phone: v })} />
+              </label>
               <Input label="E-mail" value={newClient.email} onChange={(v) => setNewClient({ ...newClient, email: v })} type="email" />
-              <Input label="CPF / CNPJ" value={newClient.document} onChange={(v) => setNewClient({ ...newClient, document: v })} />
+              <label className="block">
+                <span className="label">CPF / CNPJ</span>
+                <MaskedInput mask="document" value={newClient.document} onValue={(v) => setNewClient({ ...newClient, document: v })} />
+              </label>
             </div>
           )}
         </Section>
@@ -271,6 +287,34 @@ export function BudgetEditor({
         </Section>
 
         <Section title="4. Materiais">
+          <fieldset className="mb-5">
+            <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Quem compra o material?</legend>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {(
+                [
+                  ["INCLUDED", "A empresa fornece", "O material entra no valor da proposta."],
+                  ["CLIENT", "O cliente compra", "Só mão de obra no valor. A lista de materiais vai separada, para o cliente comprar."],
+                ] as const
+              ).map(([v, title, help]) => (
+                <label key={v} className={cn("flex cursor-pointer gap-3 rounded-lg border p-3 text-sm", materialsMode === v ? "border-brand bg-brand/5 ring-1 ring-brand" : "border-slate-200 hover:border-slate-300")}>
+                  <input type="radio" name="materialsMode" className="mt-0.5 h-4 w-4" checked={materialsMode === v} onChange={() => setMaterialsMode(v)} />
+                  <span>
+                    <span className="block font-medium text-slate-900">{title}</span>
+                    <span className="text-xs text-slate-500">{help}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {clientBuys && (
+              <div className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                Monte a lista normalmente (kits, catálogo ou itens avulsos). Ela aparece na proposta como <strong>“Lista de materiais para comprar”</strong>, fora do total, e o cliente pode copiar ou mandar para a loja pelo WhatsApp.
+                <label className="mt-2 flex items-center gap-2">
+                  <input type="checkbox" className="h-4 w-4" checked={showPrices} onChange={(e) => setShowPrices(e.target.checked)} />
+                  Mostrar o preço estimado de cada material
+                </label>
+              </div>
+            )}
+          </fieldset>
           {serviceKits.length > 0 && (
             <div className="mb-4">
               <div className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Kits prontos — calculam a quantidade pela metragem</div>
@@ -428,7 +472,11 @@ export function BudgetEditor({
           <h2 className="text-sm font-semibold text-slate-800">Resumo</h2>
           <dl className="mt-4 space-y-2 text-sm">
             <Row label="Serviço" value={formatMoney(totals.serviceCents)} />
-            <Row label={`Materiais (${items.length})`} value={formatMoney(totals.materialsCents)} />
+            {clientBuys ? (
+              <Row label={`Materiais (${items.length}) — cliente compra`} value="fora do total" className="text-slate-400" />
+            ) : (
+              <Row label={`Materiais (${items.length})`} value={formatMoney(totals.materialsCents)} />
+            )}
             {totals.extraCents > 0 && <Row label={extraLabel || "Adicional"} value={formatMoney(totals.extraCents)} />}
             <Row label="Subtotal" value={formatMoney(totals.subtotalCents)} strong />
             {totals.discountCents > 0 && <Row label={`Desconto (${formatNumber(parseDecimal(discount))}%)`} value={`− ${formatMoney(totals.discountCents)}`} className="text-emerald-700" />}
@@ -440,6 +488,11 @@ export function BudgetEditor({
           {qty > 0 && totals.totalCents > 0 && service && (
             <p className="mt-1 text-right text-xs text-slate-500">
               {formatMoney(Math.round(totals.totalCents / qty))} por {unitShort(service.unit)}
+            </p>
+          )}
+          {clientBuys && items.length > 0 && (
+            <p className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
+              Lista de compra do cliente: {items.length} {items.length === 1 ? "item" : "itens"}, cerca de <strong>{formatMoney(totals.materialsCents)}</strong> (não somado).
             </p>
           )}
           {error && (
@@ -525,7 +578,7 @@ function ClientPicker({ value, onChange }: { value: ClientRef | null; onChange: 
       <div className="flex items-center justify-between rounded-lg border border-slate-200 bg-slate-50 px-4 py-3">
         <div>
           <div className="font-medium">{value.name}</div>
-          <div className="text-xs text-slate-500">{[value.phone, value.email].filter(Boolean).join(" · ") || "Sem contato"}</div>
+          <div className="text-xs text-slate-500">{[formatPhone(value.phone), value.email].filter(Boolean).join(" · ") || "Sem contato"}</div>
         </div>
         <button type="button" className="btn-ghost btn-sm" onClick={() => onChange(null)}>
           Trocar
@@ -541,7 +594,7 @@ function ClientPicker({ value, onChange }: { value: ClientRef | null; onChange: 
           <li key={c.id}>
             <button type="button" className="w-full px-4 py-2.5 text-left hover:bg-slate-50" onClick={() => onChange(c)}>
               <span className="block text-sm font-medium">{c.name}</span>
-              <span className="text-xs text-slate-500">{[c.phone, c.email].filter(Boolean).join(" · ")}</span>
+              <span className="text-xs text-slate-500">{[formatPhone(c.phone), c.email].filter(Boolean).join(" · ")}</span>
             </button>
           </li>
         ))}
@@ -573,7 +626,7 @@ export function AddressFields({ value, onChange }: { value: Address; onChange: (
       <label className="block sm:col-span-2">
         <span className="label">CEP</span>
         <div className="flex gap-2">
-          <input className="input" inputMode="numeric" value={value.zip ?? ""} onChange={(e) => set("zip")(e.target.value)} onBlur={lookup} placeholder="00000-000" />
+          <MaskedInput mask="cep" value={value.zip ?? ""} onValue={set("zip")} onBlur={lookup} />
           <button type="button" className="btn-secondary btn-sm" onClick={lookup} disabled={loading}>
             {loading ? "..." : "Buscar"}
           </button>

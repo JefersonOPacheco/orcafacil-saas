@@ -1,0 +1,20 @@
+import { expect, test } from "vitest";
+import * as b from "../src/lib/br";
+test("br", () => {
+  expect(b.maskPhone("11987654321")).toBe("(11) 98765-4321");
+  expect(b.maskPhone("+55 11 98765-4321")).toBe("(11) 98765-4321");
+  expect(b.maskPhone("1134567890")).toBe("(11) 3456-7890");
+  expect(b.maskPhone("08001234567")).toBe("0800 123 4567");
+  expect(b.maskPhone("119")).toBe("(11) 9");
+  expect(b.formatPhone("11 98370-1910")).toBe("(11) 98370-1910");
+  expect(b.formatPhone("abc")).toBe("abc");
+  expect(b.maskDocument("52998224725")).toBe("529.982.247-25");
+  expect(b.maskDocument("529982")).toBe("529.982");
+  expect(b.maskDocument("11222333000181")).toBe("11.222.333/0001-81");
+  expect(b.isValidCpf("529.982.247-25")).toBe(true);
+  expect(b.isValidCpf("529.982.247-24")).toBe(false);
+  expect(b.isValidCnpj("11.222.333/0001-81")).toBe(true);
+  expect(b.isValidDocument("")).toBe(true);
+  expect(b.isValidDocument("123")).toBe(false);
+  expect(b.maskCep("01310100")).toBe("01310-100");
+});

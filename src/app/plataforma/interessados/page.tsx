@@ -3,6 +3,7 @@ import { Badge, Card, Empty, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { updateLeadAction } from "@/actions/vitrine";
 import { waLink } from "@/lib/vitrine-schema";
+import { formatPhone } from "@/lib/br";
 
 export const metadata = { title: "Interessados" };
 
@@ -41,7 +42,7 @@ export default async function LeadsPage() {
                           {l.name} {l.company && <span className="text-slate-500">· {l.company}</span>}
                         </div>
                         <div className="text-xs text-slate-500">
-                          {[l.phone, l.email, l.city, l.teamSize && `${l.teamSize} pessoas`].filter(Boolean).join(" · ")} · {formatDate(l.createdAt, true)}
+                          {[formatPhone(l.phone), l.email, l.city, l.teamSize && `${l.teamSize} pessoas`].filter(Boolean).join(" · ")} · {formatDate(l.createdAt, true)}
                         </div>
                       </div>
                       <Badge tone={st.tone}>{st.label}</Badge>

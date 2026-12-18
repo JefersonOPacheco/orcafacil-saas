@@ -1,6 +1,8 @@
 import "server-only";
+import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
+import { cepOptional, documentOptional, phoneOptional, phoneRequired } from "@/lib/br-fields";
 import { db, schema, type Tx } from "@/db";
 import { ActionError, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
@@ -137,7 +139,7 @@ async function loadBudgetDetails(row: typeof b.$inferSelect) {
       ),
     );
   const nameOf = (uid: string | null) => people.find((p) => p.id === uid)?.name ?? null;
-  const [project] = await db.select({ id: schema.projects.id }).from(schema.projects).where(eq(schema.projects.budgetId, row.id));
+  const [project] = await db.select({ id: schema.projects.id, trackToken: schema.projects.trackToken, status: schema.projects.status }).from(schema.projects).where(eq(schema.projects.budgetId, row.id));
   return {
     ...row,
     quantity: Number(row.quantity),
@@ -149,6 +151,7 @@ async function loadBudgetDetails(row: typeof b.$inferSelect) {
     assignedToName: nameOf(row.assignedToId),
     approvedByName: nameOf(row.approvedById),
     projectId: project?.id ?? null,
+    project: project ?? null,
   };
 }
 export type BudgetDetails = NonNullable<Awaited<ReturnType<typeof getBudget>>>;
@@ -237,7 +240,7 @@ export async function getMonthlySeries(ctx: CompanyCtx, months = 6) {
 
 const addressSchema = z
   .object({
-    zip: z.string().trim().max(12).optional(),
+    zip: cepOptional,
     street: z.string().trim().max(160).optional(),
     number: z.string().trim().max(20).optional(),
     complement: z.string().trim().max(80).optional(),
@@ -250,8 +253,8 @@ const addressSchema = z
 export const clientInputSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome do cliente").max(120),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
-  phone: z.string().trim().max(30).default(""),
-  document: z.string().trim().max(20).default(""),
+  phone: phoneOptional,
+  document: documentOptional,
 });
 
 export const budgetInputSchema = z.object({
@@ -275,6 +278,8 @@ export const budgetInputSchema = z.object({
   extraCents: z.coerce.number().int().min(0).max(1_000_000_000).default(0),
   extraLabel: z.string().trim().max(80).default("Custos adicionais"),
   discountPercent: z.coerce.number().min(0).max(100).default(0),
+  materialsMode: z.enum(["INCLUDED", "CLIENT"]).default("INCLUDED"),
+  materialsShowPrices: z.boolean().default(true),
   validityDays: z.coerce.number().int().min(1).max(365).optional(),
   notes: z.string().trim().max(3000).default(""),
   address: addressSchema,
@@ -372,6 +377,7 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       items,
       extraCents: input.extraCents,
       discountPercent: input.discountPercent,
+      materialsIncluded: input.materialsMode === "INCLUDED",
     });
 
     let status: BudgetStatus = existing?.status ?? "DRAFT";
@@ -389,6 +395,8 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       unknownQuantity: false,
       serviceCents: totals.serviceCents,
       materialsCents: totals.materialsCents,
+      materialsMode: input.materialsMode,
+      materialsShowPrices: input.materialsShowPrices,
       extraCents: totals.extraCents,
       extraLabel: input.extraLabel || "Custos adicionais",
       discountPercent: String(round2(input.discountPercent)),
@@ -514,6 +522,8 @@ async function contentFingerprint(tx: Tx, row: typeof b.$inferSelect) {
       d: row.discountPercent,
       t: row.totalCents,
       notes: row.notes,
+      // Só entra quando diferente do padrão, para não invalidar propostas já enviadas.
+      ...(row.materialsMode === "CLIENT" ? { m: "CLIENT", sp: row.materialsShowPrices } : {}),
     }),
   );
 }
@@ -614,6 +624,9 @@ export async function duplicateBudget(ctx: CompanyCtx, id: string) {
         declineReason: null,
         reviewNote: "",
         unknownQuantity: row.unknownQuantity,
+        viewedAt: null,
+        lastViewedAt: null,
+        viewCount: 0,
       })
       .returning({ id: b.id });
     const items = await tx.select().from(schema.budgetItems).where(eq(schema.budgetItems.budgetId, id));
@@ -663,7 +676,7 @@ export async function getPublicBudget(token: string) {
 
 const signSchema = z.object({
   name: z.string().trim().min(3, "Digite seu nome completo").max(120),
-  document: z.string().trim().max(20).default(""),
+  document: documentOptional,
   signature: z
     .string()
     .max(300_000, "Assinatura muito grande")
@@ -725,6 +738,8 @@ export async function createProjectFromBudget(tx: Tx, row: typeof b.$inferSelect
       clientId: row.clientId,
       name: `${row.serviceName} — ${client?.name ?? "Cliente"}`,
       responsibleId: row.assignedToId ?? row.createdById,
+      // Link para o cliente acompanhar a obra (/acompanhar/<token>).
+      trackToken: randomBytes(18).toString("base64url"),
     })
     .returning({ id: schema.projects.id });
   if (row.serviceId) {
@@ -757,7 +772,7 @@ export async function createProjectFromBudget(tx: Tx, row: typeof b.$inferSelect
 
 export const publicRequestSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome").max(120),
-  phone: z.string().trim().min(8, "Informe um telefone válido").max(30),
+  phone: phoneRequired,
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
   serviceId: z.string().uuid().nullable().optional(),
   quantity: z.coerce.number().min(0).max(100000).optional(),

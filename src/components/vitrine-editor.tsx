@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { saveVitrineAction } from "@/actions/vitrine";
 import type { Vitrine } from "@/lib/vitrine-schema";
+import { applyMask } from "@/components/masked-input";
 
 function T({ label, value, onChange, area, hint, max }: { label: string; value: string; onChange: (v: string) => void; area?: boolean; hint?: string; max?: number }) {
   return (
@@ -37,7 +38,7 @@ export function VitrineEditor({ initial }: { initial: Vitrine }) {
     <div className="space-y-5">
       <Box title="Seu contato (aparece nos botões da página)">
         <div className="grid gap-4 sm:grid-cols-2">
-          <T label="WhatsApp (com DDD)" value={v.contact.whatsapp} onChange={(x) => up("contact", { whatsapp: x })} hint="Ex.: 11 99999-9999. Sem ele, o botão de WhatsApp não aparece." />
+          <T label="WhatsApp (com DDD)" value={v.contact.whatsapp} onChange={(x) => up("contact", { whatsapp: applyMask("phone", x) })} hint="Ex.: 11 99999-9999. Sem ele, o botão de WhatsApp não aparece." />
           <T label="E-mail de contato" value={v.contact.email} onChange={(x) => up("contact", { email: x })} />
           <T label="Instagram (link)" value={v.contact.instagram} onChange={(x) => up("contact", { instagram: x })} />
           <T label="Mensagem que já vem escrita no WhatsApp" value={v.contact.whatsappMessage} onChange={(x) => up("contact", { whatsappMessage: x })} />

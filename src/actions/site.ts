@@ -36,6 +36,7 @@ export async function saveBusinessAction(_: unknown, fd: FormData): Promise<Acti
         document: fd.get("document") ?? "",
         validityDays: fd.get("validityDays"),
         maxDiscountCollaborator: String(fd.get("maxDiscountCollaborator") ?? "").replace(",", "."),
+        trackLinkDays: fd.get("trackLinkDays") ?? undefined,
         paymentTerms: fd.get("paymentTerms") ?? "",
         proposalTerms: fd.get("proposalTerms") ?? "",
       },

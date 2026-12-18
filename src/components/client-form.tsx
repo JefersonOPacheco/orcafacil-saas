@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { ActionForm, SubmitButton } from "./forms";
 import { AddressFields } from "./budget-editor";
 import { saveClientAction } from "@/actions/clients";
+import { MaskedInput } from "@/components/masked-input";
 
 type Client = { id?: string; name: string; email: string; phone: string; document: string; notes: string; address: Record<string, string | undefined> };
 
@@ -32,7 +33,7 @@ export function ClientForm({ client }: { client?: Client }) {
         </label>
         <label className="block">
           <span className="label">Telefone / WhatsApp</span>
-          <input name="phone" defaultValue={client?.phone} className="input" inputMode="tel" />
+          <MaskedInput mask="phone" name="phone" defaultValue={client?.phone} />
         </label>
         <label className="block">
           <span className="label">E-mail</span>
@@ -40,7 +41,7 @@ export function ClientForm({ client }: { client?: Client }) {
         </label>
         <label className="block">
           <span className="label">CPF / CNPJ</span>
-          <input name="document" defaultValue={client?.document} className="input" />
+          <MaskedInput mask="document" name="document" defaultValue={client?.document} />
         </label>
       </div>
       <div>

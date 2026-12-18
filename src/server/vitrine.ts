@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
+import { phoneRequired } from "@/lib/br-fields";
 import { db, schema } from "@/db";
 import { ActionError } from "./auth";
 import { audit } from "./audit";
@@ -33,7 +34,7 @@ export async function demoAvailable(slug: string) {
 export const leadSchema = z.object({
   name: z.string().trim().min(2, "Informe seu nome").max(100),
   company: z.string().trim().max(100).default(""),
-  phone: z.string().trim().min(8, "Informe um WhatsApp válido").max(30),
+  phone: phoneRequired,
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
   city: z.string().trim().max(80).default(""),
   teamSize: z.string().trim().max(20).default(""),

@@ -79,4 +79,11 @@ describe("configuração do site", () => {
     expect(v["--brand-contrast"]).toBe("15 23 42");
     expect(themeCssVars(parseTheme({ primary: "#1d4ed8" }))["--brand-contrast"]).toBe("255 255 255");
   });
+
+  it("material por conta do cliente fica fora do total", () => {
+    const t = calculateBudget({ unitPriceCents: 5000, quantity: 10, items: [{ name: "Placa", unitLabel: "un", quantity: 4, unitPriceCents: 4000 }], extraCents: 0, discountPercent: 10, materialsIncluded: false });
+    expect(t.materialsCents).toBe(16000);
+    expect(t.subtotalCents).toBe(50000);
+    expect(t.totalCents).toBe(45000);
+  });
 });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { declineProposalAction, signProposalAction } from "@/actions/budgets";
+import { MaskedInput } from "@/components/masked-input";
 
 export function SignForm({ token, defaultName, total }: { token: string; defaultName: string; total: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -124,7 +125,7 @@ export function SignForm({ token, defaultName, total }: { token: string; default
         </label>
         <label className="block">
           <span className="label">CPF ou CNPJ (opcional)</span>
-          <input className="input" value={doc} onChange={(e) => setDoc(e.target.value)} inputMode="numeric" />
+          <MaskedInput mask="document" value={doc} onValue={setDoc} placeholder="000.000.000-00" />
         </label>
       </div>
       <div>

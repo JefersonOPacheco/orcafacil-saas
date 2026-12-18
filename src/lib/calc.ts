@@ -35,6 +35,8 @@ export type BudgetInput = {
   items: LineItem[];
   extraCents: number;
   discountPercent: number;
+  /** false = o cliente compra o material: a lista continua calculada, mas fica fora do total. */
+  materialsIncluded?: boolean;
 };
 
 export type BudgetTotals = {
@@ -87,7 +89,7 @@ export function calculateBudget(input: BudgetInput): BudgetTotals {
   });
   const materialsCents = items.reduce((s, i) => s + i.totalCents, 0);
   const extraCents = Math.max(0, Math.round(input.extraCents || 0));
-  const subtotalCents = serviceCents + materialsCents + extraCents;
+  const subtotalCents = serviceCents + (input.materialsIncluded === false ? 0 : materialsCents) + extraCents;
   const discountPercent = Math.min(100, Math.max(0, round2(input.discountPercent || 0)));
   const discountCents = Math.round((subtotalCents * discountPercent) / 100);
   return {

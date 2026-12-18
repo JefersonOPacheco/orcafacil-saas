@@ -6,6 +6,8 @@ import { getSettings } from "./settings";
 import { sha256 } from "./crypto";
 import { ActionError } from "./auth";
 import { formatMoney, formatNumber, unitShort } from "@/lib/calc";
+import { formatPhone } from "@/lib/br";
+import { trackUrl } from "./tracking";
 
 /**
  * Avisos por e-mail. Todos são "melhor esforço": se o e-mail falhar,
@@ -90,7 +92,7 @@ export async function notifyNewSiteRequest(companyId: string, budgetId: string) 
     const [brand, b] = await Promise.all([brandOf(companyId), budgetInfo(budgetId)]);
     if (!b) return;
     const people = await leaders(companyId);
-    const rows: [string, string][] = [["Cliente", b.clientName], ["Telefone", b.clientPhone || "—"]];
+    const rows: [string, string][] = [["Cliente", b.clientName], ["Telefone", formatPhone(b.clientPhone) || "—"]];
     if (b.clientEmail) rows.push(["E-mail", b.clientEmail]);
     if (b.b.serviceName) rows.push(["Serviço", b.b.serviceName]);
     rows.push(["Medida", b.b.unknownQuantity ? "Não sabe — precisa medir" : `${formatNumber(Number(b.b.quantity))} ${unitShort(b.b.serviceUnit)}`]);
@@ -171,8 +173,8 @@ export async function confirmRequestToClient(companyId: string, budgetId: string
     const c = brand.settings.content.contact;
     const rows: [string, string][] = [];
     if (b.b.serviceName) rows.push(["Serviço", b.b.serviceName]);
-    if (c.whatsapp) rows.push(["WhatsApp", c.whatsapp]);
-    if (c.phone) rows.push(["Telefone", c.phone]);
+    if (c.whatsapp) rows.push(["WhatsApp", formatPhone(c.whatsapp)]);
+    if (c.phone) rows.push(["Telefone", formatPhone(c.phone)]);
     const { html, text } = brandedEmail({
       brand,
       title: "Recebemos seu pedido de orçamento",
@@ -213,13 +215,16 @@ export async function sendSignedCopyToClient(companyId: string, budgetId: string
   try {
     const [brand, b] = await Promise.all([brandOf(companyId), budgetInfo(budgetId)]);
     if (!b?.clientEmail) return;
+    const [proj] = await db.select({ token: schema.projects.trackToken }).from(schema.projects).where(eq(schema.projects.budgetId, budgetId));
+    const track = proj?.token ? await trackUrl(proj.token) : null;
     const { html, text } = brandedEmail({
       brand,
       title: "Proposta aprovada — obrigado!",
       intro: `Olá, ${b.clientName.split(" ")[0]}! Confirmamos a sua aprovação da proposta nº ${b.b.number}. A ${brand.companyName} vai entrar em contato para combinar o início.`,
       rows: summaryRows(b).slice(1),
       button: { label: "Ver proposta assinada", url: link },
-      note: "Guarde este e-mail: pelo link você pode ver e baixar a proposta assinada quando quiser.",
+      link: track ? { label: "Acompanhar o andamento da obra", url: track } : undefined,
+      note: "Guarde este e-mail: pelo link você pode ver e baixar a proposta assinada quando quiser" + (track ? " e acompanhar as etapas e fotos da obra." : "."),
     });
     await sendEmail({ to: b.clientEmail, subject: `Proposta nº ${b.b.number} aprovada — ${brand.companyName}`, html, text, fromName: brand.companyName, replyTo: brand.replyTo });
   } catch (e) {

@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
+import { formatDocument, isValidDocument } from "@/lib/br";
 import { db, schema } from "@/db";
 import { ActionError, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
@@ -42,6 +43,8 @@ export async function saveContent(ctx: CompanyCtx, raw: unknown) {
 
 export async function saveBusiness(ctx: CompanyCtx, raw: unknown, companyName?: string) {
   const business = businessSchema.parse(raw);
+  if (!isValidDocument(business.document)) throw new ActionError("CNPJ ou CPF da empresa inválido. Confira os números.");
+  business.document = formatDocument(business.document);
   await upsert(ctx.companyId, { business });
   if (companyName !== undefined) {
     const name = z.string().trim().min(2, "Nome da empresa muito curto").max(80).parse(companyName);

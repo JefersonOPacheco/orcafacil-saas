@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { quoteRequestAction } from "@/actions/budgets";
 import { useFormAction } from "./forms";
+import { MaskedInput } from "@/components/masked-input";
 
 function Submit({ text, pending }: { text: string; pending: boolean }) {
   return (
@@ -56,7 +57,7 @@ export function QuoteForm({
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">WhatsApp / telefone *</span>
-        <input name="phone" required inputMode="tel" autoComplete="tel" maxLength={30} className={field} />
+        <MaskedInput mask="phone" name="phone" required autoComplete="tel" className={field} />
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">E-mail</span>

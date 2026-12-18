@@ -10,7 +10,7 @@ import { applyDrywallTemplate, createDefaultDepartments } from "./templates";
 /** Endereços que não podem virar nome de empresa (colidem com páginas do sistema). */
 export const RESERVED_SLUGS = new Set([
   "app", "api", "login", "esqueci-senha", "redefinir-senha", "logout", "sair", "entrar", "plataforma", "p", "proposta", "trocar-senha", "admin", "static",
-  "_next", "favicon.ico", "robots.txt", "sitemap.xml", "assets", "public", "www", "suporte", "ajuda", "termos", "privacidade",
+  "_next", "favicon.ico", "robots.txt", "sitemap.xml", "assets", "public", "www", "suporte", "ajuda", "termos", "privacidade", "acompanhar", "instalar", "offline",
 ]);
 
 export const slugSchema = z

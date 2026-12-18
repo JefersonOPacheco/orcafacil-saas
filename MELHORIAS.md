@@ -2,11 +2,11 @@
 
 Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 
-1. [ ] **Teste grátis com cadastro pela própria empresa**: 14 dias, catálogo de drywall já pronto (ver decisão abaixo).
+1. [ ] **Período de teste criado pelo dono da plataforma**: ao criar a empresa em /plataforma, definir a data de fim do teste; aviso antes de acabar e bloqueio automático se não virar cliente.
 2. [ ] **Cobrança automática** (Asaas ou Mercado Pago, Pix e boleto): suspende quem não pagar e libera quando pagar.
 3. [ ] **Domínio próprio por empresa** (www.empresa.com.br). O domínio custa cerca de R$ 40/ano, pago pela empresa.
-4. [ ] **Fotos da obra pelo celular** em cada etapa, com link para o cliente acompanhar.
-5. [ ] **Duplicar orçamento** e criar nova versão de proposta já enviada.
+4. [x] **Fotos da obra pelo celular** em cada etapa, com link para o cliente acompanhar (feito em 18/12/2026).
+5. [ ] **Nova versão de proposta já enviada** (o "Duplicar" já existe; falta ligar as versões entre si).
 6. [ ] **Agenda de visitas técnicas e medições** da equipe.
 7. [ ] **Financeiro simples**: sinal e parcelas por obra, e o que já foi recebido.
 8. [ ] **Depoimentos de clientes** na página de vendas (quando houver os primeiros).
@@ -18,5 +18,9 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 - Antes de cobrar: passar a Vercel do plano Hobby para o Pro (o Hobby não permite uso comercial).
 
 ## Decisão sobre o teste grátis
-Modelo híbrido: a empresa se cadastra sozinha, mas o dono da plataforma é avisado na hora (e-mail ou WhatsApp) para ligar no mesmo dia.
-Proteções: confirmação de e-mail, limite de cadastros por IP e exclusão automática de testes abandonados.
+A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
+
+## Feito em 18/12/2026
+- CPF/CNPJ, telefone e CEP formatados ao digitar, validados ao salvar e exibidos formatados (dados antigos convertidos).
+- Proposta com "O cliente compra o material": lista de compra separada, fora do total, com copiar e enviar pelo WhatsApp.
+- Link de acompanhamento da obra com etapas e fotos; expira X dias depois de concluída (configurável); fotos guardadas.

@@ -420,3 +420,96 @@ describe("primeiros passos", () => {
   });
 });
 
+
+describe("telefone e documento formatados", () => {
+  it("salva cliente com telefone e CPF formatados e recusa CPF inválido", async () => {
+    const services = await listServices(A.owner.companyId);
+    const { id } = await saveBudget(A.owner, { newClient: { name: "Formatado", phone: "11987654321", document: "52998224725" }, serviceId: services[0].id, quantity: 5 });
+    const bud = await getBudget(A.owner, id);
+    expect(bud!.client!.phone).toBe("(11) 98765-4321");
+    expect(bud!.client!.document).toBe("529.982.247-25");
+    await expect(saveBudget(A.owner, { newClient: { name: "Errado", document: "12345678900" }, serviceId: services[0].id, quantity: 5 })).rejects.toThrow(/inválido/);
+    await expect(saveBudget(A.owner, { newClient: { name: "Sem DDD", phone: "98765-4321" }, serviceId: services[0].id, quantity: 5 })).rejects.toThrow(/DDD/);
+  });
+});
+
+describe("material por conta do cliente", () => {
+  it("lista fica fora do total e o modo vai para a proposta", async () => {
+    const services = await listServices(A.owner.companyId);
+    const svc = services.find((s) => s.name.startsWith("Parede"))!;
+    const kit = (await listKits(A.owner.companyId)).find((k) => k.name.startsWith("Parede simples"))!;
+    const items = expandKit(20, kit.rules);
+    const { id } = await saveBudget(A.owner, { newClient: { name: "Compra Material" }, serviceId: svc.id, quantity: 20, items, materialsMode: "CLIENT", materialsShowPrices: false });
+    const bud = await getBudget(A.owner, id);
+    expect(bud!.materialsMode).toBe("CLIENT");
+    expect(bud!.materialsShowPrices).toBe(false);
+    expect(bud!.materialsCents).toBeGreaterThan(0);
+    expect(bud!.totalCents).toBe(bud!.serviceCents);
+    // assinatura continua válida com o modo no conteúdo
+    const { token } = await sendBudget(A.owner, id);
+    await signBudget(token, { name: "Compra Material", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const dup = await duplicateBudget(A.owner, id);
+    const copy = await getBudget(A.owner, dup.id);
+    expect(copy!.materialsMode).toBe("CLIENT");
+    expect(copy!.viewCount).toBe(0);
+  });
+});
+
+describe("acompanhamento da obra", () => {
+  it("link do cliente com etapas e fotos, que expira depois de concluída", async () => {
+    const { getPublicTracking, addPhoto, photoForToken, photoForCompany, regenerateTrackToken, deletePhoto } = await import("@/server/tracking");
+    const sharp = (await import("sharp")).default;
+    const { id } = await draftFor(A.manager, 15);
+    const { token } = await sendBudget(A.manager, id);
+    await signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const bud = await getBudget(A.manager, id);
+    const proj = await getProject(A.manager, bud!.projectId!);
+    expect(proj!.trackToken).toMatch(/^[A-Za-z0-9_-]{24}$/);
+    const t = proj!.trackToken!;
+
+    let pub = await getPublicTracking(t);
+    expect(pub!.open).toBe(true);
+    expect(pub!.open && pub!.stages.length).toBeGreaterThan(0);
+
+    // foto (com rotação e conversão para WebP)
+    const jpg = await sharp({ create: { width: 3000, height: 2000, channels: 3, background: "#c0a080" } }).jpeg().toBuffer();
+    const file = new File([new Uint8Array(jpg)], "obra.jpg", { type: "image/jpeg" });
+    const stageId = proj!.stages[1].id;
+    const photo = await addPhoto(A.manager, { projectId: proj!.id, stageId, caption: "Estrutura" }, file);
+    const full = await photoForToken(t, photo.id, false);
+    const meta = await sharp(full!.data).metadata();
+    expect(meta.format).toBe("webp");
+    expect(Math.max(meta.width!, meta.height!)).toBe(1600);
+    expect(await photoForCompany(B.owner, photo.id, true)).toBeNull();
+    // colaborador que não é responsável não envia foto
+    await expect(addPhoto(A.other, { projectId: proj!.id }, file)).rejects.toThrow();
+
+    // editar a obra mantém a foto ligada à etapa
+    await updateProject(A.manager, proj!.id, {
+      name: proj!.name, status: "IN_PROGRESS", responsibleId: proj!.responsibleId, startDate: null, endDate: null, notes: "",
+      stages: proj!.stages.map((s) => ({ id: s.id, name: s.name + "!", description: s.description, done: s.done })),
+    });
+    pub = await getPublicTracking(t);
+    expect(pub!.open && pub!.photos[0].stageId).toBe(stageId);
+
+    // concluída: continua aberto pelo prazo; depois expira e as fotos param de abrir pelo link
+    await updateProject(A.manager, proj!.id, {
+      name: proj!.name, status: "DONE", responsibleId: proj!.responsibleId, startDate: null, endDate: null, notes: "",
+      stages: proj!.stages.map((s) => ({ id: s.id, name: s.name, description: s.description, done: true })),
+    });
+    pub = await getPublicTracking(t);
+    expect(pub!.open).toBe(true);
+    expect(pub!.state.closesAt).toBeTruthy();
+    await db.update(schema.projects).set({ finishedAt: new Date(Date.now() - 40 * 86400_000) }).where(eq(schema.projects.id, proj!.id));
+    pub = await getPublicTracking(t);
+    expect(pub!.open).toBe(false);
+    expect(await photoForToken(t, photo.id, true)).toBeNull();
+    expect(await photoForCompany(A.manager, photo.id, true)).not.toBeNull();
+
+    // trocar o link invalida o antigo
+    await regenerateTrackToken(A.manager, proj!.id);
+    expect(await getPublicTracking(t)).toBeNull();
+    await deletePhoto(A.manager, proj!.id, photo.id);
+    expect(await photoForCompany(A.manager, photo.id, true)).toBeNull();
+  });
+});

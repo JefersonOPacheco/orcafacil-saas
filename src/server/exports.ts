@@ -10,6 +10,7 @@ import type { Cell, Column } from "./spreadsheet";
 import { ROLE_LABEL, effectiveStatus, PROJECT_STATUS, statusLabel } from "@/lib/budget-status";
 import { UNIT_LABELS } from "@/lib/calc";
 import type { Role } from "@/lib/budget-status";
+import { formatDocument, formatPhone } from "@/lib/br";
 
 export type ExportKind = "clientes" | "orcamentos" | "obras" | "materiais" | "servicos" | "equipe";
 
@@ -56,7 +57,7 @@ export async function buildExport(ctx: CompanyCtx, kind: ExportKind): Promise<{ 
           { header: "Cadastrado em", type: "date", width: 14 },
         ],
         rows: rows.map(({ c, budgets, accepted }) => [
-          c.name, c.phone, c.email, c.document, c.address?.street, c.address?.number, c.address?.complement, c.address?.district,
+          c.name, formatPhone(c.phone), c.email, formatDocument(c.document), c.address?.street, c.address?.number, c.address?.complement, c.address?.district,
           c.address?.city, c.address?.state, c.address?.zip, Number(budgets), reais(Number(accepted)), c.notes, c.createdAt,
         ]),
       };
@@ -85,6 +86,7 @@ export async function buildExport(ctx: CompanyCtx, kind: ExportKind): Promise<{ 
           { header: "Unidade" },
           { header: "Valor do serviço", type: "money", width: 16 },
           { header: "Materiais", type: "money", width: 14 },
+          { header: "Material por conta de", width: 14 },
           { header: "Adicionais", type: "money", width: 14 },
           { header: "Desconto", type: "money", width: 14 },
           { header: "Total", type: "money", width: 16 },
@@ -98,7 +100,7 @@ export async function buildExport(ctx: CompanyCtx, kind: ExportKind): Promise<{ 
         ],
         rows: rows.map(({ b: r, client, phone, owner }) => [
           r.number, statusLabel(effectiveStatus(r)), client, phone, r.serviceName, r.unknownQuantity ? null : Number(r.quantity),
-          UNIT_LABELS[r.serviceUnit]?.short ?? r.serviceUnit, reais(r.serviceCents), reais(r.materialsCents), reais(r.extraCents),
+          UNIT_LABELS[r.serviceUnit]?.short ?? r.serviceUnit, reais(r.serviceCents), reais(r.materialsCents), r.materialsMode === "CLIENT" ? "Cliente" : "Empresa", reais(r.extraCents),
           reais(r.discountCents), reais(r.totalCents), owner, r.source === "site" ? "Site" : "Interno", r.createdAt, r.sentAt, r.expiresAt,
           r.clientSignedAt, r.declineReason,
         ]),

@@ -2,6 +2,7 @@
 
 import { leadAction } from "@/actions/vitrine";
 import { useFormAction } from "./forms";
+import { MaskedInput } from "@/components/masked-input";
 
 export function LeadForm({ button, success, whatsapp }: { button: string; success: string; whatsapp: string }) {
   const { state, onSubmit, pending } = useFormAction(leadAction);
@@ -28,7 +29,7 @@ export function LeadForm({ button, success, whatsapp }: { button: string; succes
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">WhatsApp *</span>
-        <input name="phone" required inputMode="tel" maxLength={30} autoComplete="tel" className={f} />
+        <MaskedInput mask="phone" name="phone" required autoComplete="tel" className={f} />
       </label>
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-slate-700">Empresa</span>

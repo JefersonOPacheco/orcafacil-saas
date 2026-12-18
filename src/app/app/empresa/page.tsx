@@ -6,6 +6,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { deleteDepartmentAction, saveDepartmentAction } from "@/actions/team";
 import { saveBusinessAction } from "@/actions/site";
+import { MaskedInput } from "@/components/masked-input";
 
 export const metadata = { title: "Configurações da empresa" };
 
@@ -29,7 +30,7 @@ export default async function CompanySettingsPage() {
               </label>
               <label className="block">
                 <span className="label">CNPJ / CPF</span>
-                <input name="document" defaultValue={settings.business.document} className="input" />
+                <MaskedInput mask="document" name="document" defaultValue={settings.business.document} />
               </label>
               <label className="block">
                 <span className="label">Validade padrão da proposta (dias)</span>
@@ -38,6 +39,10 @@ export default async function CompanySettingsPage() {
               <label className="block">
                 <span className="label">Desconto máximo do colaborador (%)</span>
                 <input name="maxDiscountCollaborator" inputMode="decimal" defaultValue={settings.business.maxDiscountCollaborator} className="input" />
+              </label>
+              <label className="block">
+                <span className="label">Link de acompanhamento da obra fica aberto por (dias após concluir)</span>
+                <input name="trackLinkDays" type="number" min={1} max={365} defaultValue={settings.business.trackLinkDays} className="input" />
               </label>
             </div>
             <label className="block">

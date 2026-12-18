@@ -8,6 +8,8 @@ import { ProjectEditor } from "@/components/project-editor";
 import { toggleStageAction } from "@/actions/projects";
 import { formatMoney } from "@/lib/calc";
 import { PROJECT_STATUS } from "@/lib/budget-status";
+import { getProjectTracking, MAX_PHOTOS_PER_PROJECT } from "@/server/tracking";
+import { ProjectPhotos, TrackLink } from "@/components/project-photos";
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requireCompany();
@@ -20,6 +22,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const done = p.stages.filter((s) => s.done).length;
   const pct = p.stages.length ? Math.round((done / p.stages.length) * 100) : 0;
   const st = PROJECT_STATUS[p.status];
+  const tracking = await getProjectTracking(ctx, p);
 
   return (
     <>
@@ -50,7 +53,8 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </div>
       )}
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card title={`Andamento — ${pct}%`} className="lg:col-span-2" padded={false}>
+        <div className="space-y-6 lg:col-span-2">
+        <Card title={`Andamento — ${pct}%`} padded={false}>
           <div className="px-5 pt-4">
             <div className="h-2 overflow-hidden rounded-full bg-slate-100">
               <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
@@ -83,8 +87,25 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             ))}
             {!p.stages.length && <li className="px-3 py-6 text-center text-sm text-slate-500">Sem etapas cadastradas.</li>}
           </ol>
+          {pct === 100 && p.status === "IN_PROGRESS" && canEdit && (
+            <p className="mx-4 mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Todas as etapas foram concluídas. Mude a situação para <strong>Concluída</strong> em “Detalhes da obra”.</p>
+          )}
         </Card>
-        <Card title="Detalhes da obra" className="lg:col-span-3">
+        <Card title="Link de acompanhamento do cliente">
+          <TrackLink
+            projectId={p.id}
+            url={tracking.url}
+            state={{ ...tracking.state, closesAt: tracking.state.closesAt?.toISOString() ?? null }}
+            days={tracking.days}
+            clientPhone={p.client?.phone ?? ""}
+            clientName={p.client?.name ?? ""}
+            companyName={ctx.companyName}
+            canRegenerate={canEdit}
+          />
+        </Card>
+        </div>
+        <div className="space-y-6 lg:col-span-3">
+        <Card title="Detalhes da obra">
           {canEdit ? (
             <ProjectEditor
               id={p.id}
@@ -107,6 +128,16 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             </dl>
           )}
         </Card>
+        <Card title={`Fotos da obra (${tracking.photos.length})`}>
+          <ProjectPhotos
+            projectId={p.id}
+            stages={p.stages.map((s) => ({ id: s.id, name: s.name, done: s.done }))}
+            photos={tracking.photos.map((f) => ({ id: f.id, stageId: f.stageId, caption: f.caption }))}
+            canEdit={canToggle && p.status !== "CANCELLED"}
+            max={MAX_PHOTOS_PER_PROJECT}
+          />
+        </Card>
+        </div>
       </div>
     </>
   );

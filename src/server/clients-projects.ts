@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { cepOptional, documentOptional, phoneOptional } from "@/lib/br-fields";
 import { db, schema } from "@/db";
 import { ActionError, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
@@ -41,12 +42,12 @@ const clientSchema = z.object({
   id: z.string().uuid().optional(),
   name: z.string().trim().min(2, "Informe o nome").max(120),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
-  phone: z.string().trim().max(30).default(""),
-  document: z.string().trim().max(20).default(""),
+  phone: phoneOptional,
+  document: documentOptional,
   notes: z.string().trim().max(2000).default(""),
   address: z
     .object({
-      zip: z.string().trim().max(12).optional(),
+      zip: cepOptional,
       street: z.string().trim().max(160).optional(),
       number: z.string().trim().max(20).optional(),
       complement: z.string().trim().max(80).optional(),
@@ -173,29 +174,25 @@ export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
       .where(and(eq(schema.memberships.companyId, ctx.companyId), eq(schema.memberships.userId, input.responsibleId)));
     if (!m) throw new ActionError("Responsável inválido.");
   }
+  // Concluída: guarda a data (o link de acompanhamento do cliente expira contando daqui).
+  const finished =
+    input.status === "DONE" && current.status !== "DONE" ? { finishedAt: new Date() } : input.status !== "DONE" && current.status === "DONE" ? { finishedAt: null } : {};
   await db.transaction(async (tx) => {
     const { stages, cancelReason: _c, ...data } = input;
     await tx
       .update(p)
-      .set({ ...data, ...cancel, updatedAt: new Date() })
+      .set({ ...data, ...cancel, ...finished, updatedAt: new Date() })
       .where(and(eq(p.id, id), eq(p.companyId, ctx.companyId)));
-    const current = await tx.select().from(schema.projectStages).where(eq(schema.projectStages.projectId, id));
-    await tx.delete(schema.projectStages).where(and(eq(schema.projectStages.projectId, id), eq(schema.projectStages.companyId, ctx.companyId)));
-    if (stages.length) {
-      await tx.insert(schema.projectStages).values(
-        stages.map((s, i) => {
-          const prev = current.find((c) => c.id === s.id);
-          return {
-            companyId: ctx.companyId,
-            projectId: id,
-            name: s.name,
-            description: s.description,
-            sortOrder: i,
-            done: s.done,
-            doneAt: s.done ? (prev?.doneAt ?? new Date()) : null,
-          };
-        }),
-      );
+    // Atualiza as etapas mantendo o id das que já existem (as fotos ficam ligadas a elas).
+    const existing = await tx.select().from(schema.projectStages).where(eq(schema.projectStages.projectId, id));
+    const keep = new Set(stages.map((st) => st.id).filter((x): x is string => !!x && existing.some((e) => e.id === x)));
+    const removed = existing.filter((e) => !keep.has(e.id)).map((e) => e.id);
+    if (removed.length) await tx.delete(schema.projectStages).where(and(inArray(schema.projectStages.id, removed), eq(schema.projectStages.companyId, ctx.companyId)));
+    for (const [i, st] of stages.entries()) {
+      const prev = st.id && keep.has(st.id) ? existing.find((e) => e.id === st.id) : undefined;
+      const values = { name: st.name, description: st.description, sortOrder: i, done: st.done, doneAt: st.done ? (prev?.doneAt ?? new Date()) : null };
+      if (prev) await tx.update(schema.projectStages).set(values).where(eq(schema.projectStages.id, prev.id));
+      else await tx.insert(schema.projectStages).values({ ...values, companyId: ctx.companyId, projectId: id });
     }
   });
   if (input.status === "CANCELLED" && current.status !== "CANCELLED") {
