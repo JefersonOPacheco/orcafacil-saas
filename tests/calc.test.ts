@@ -96,5 +96,8 @@ describe("configuração do site", () => {
     const c = calculateBudget({ unitPriceCents: 5000, quantity: 10, items: [{ name: "Placa", unitLabel: "un", quantity: 4, unitPriceCents: 4000 }], extraCents: 0, discountPercent: 0, materialsMarkupPercent: 25, freightCents: 3000, materialsIncluded: false });
     expect(c.totalCents).toBe(50000);
     expect(freightFromKm(12.5, 2.4, true)).toBe(6000);
+    expect(freightFromKm(3, 3, true, 100)).toBe(10000); // 3 km dariam R$ 18: vale o mínimo
+    expect(freightFromKm(30, 3, true, 100)).toBe(18000);
+    expect(freightFromKm(0, 3, true, 100)).toBe(0);
   });
 });

@@ -69,6 +69,11 @@ export default async function CompanySettingsPage() {
                 </label>
               </label>
               <label className="block">
+                <span className="label">Frete mínimo (R$)</span>
+                <input name="freightMin" inputMode="decimal" defaultValue={String(settings.business.freightMin).replace(".", ",")} className="input" placeholder="Ex.: 100,00" />
+                <span className="mt-1 block text-xs text-slate-500">Vale quando a conta pelos km dá menos que isso (obra perto).</span>
+              </label>
+              <label className="block">
                 <span className="label">Obras ao mesmo tempo (limite da agenda)</span>
                 <input name="maxConcurrentProjects" type="number" min={1} max={50} defaultValue={settings.business.maxConcurrentProjects} className="input" />
                 <span className="mt-1 block text-xs text-slate-500">A agenda avisa quando um dia passar desse número.</span>

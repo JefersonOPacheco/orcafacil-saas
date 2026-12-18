@@ -162,7 +162,8 @@ export function parseDecimal(value: string | number | null | undefined): number 
 export const centsToInput = (cents: number) => ((cents || 0) / 100).toFixed(2).replace(".", ",");
 
 /** Frete: km × valor por km (× 2 se cobra ida e volta). */
-export function freightFromKm(km: number, perKmReais: number, roundTrip: boolean) {
-  if (!(km > 0) || !(perKmReais > 0)) return 0;
-  return Math.round(km * (roundTrip ? 2 : 1) * perKmReais * 100);
+export function freightFromKm(km: number, perKmReais: number, roundTrip: boolean, minReais = 0) {
+  if (!(km > 0)) return 0;
+  const byKm = perKmReais > 0 ? Math.round(km * (roundTrip ? 2 : 1) * perKmReais * 100) : 0;
+  return Math.max(byKm, Math.round(Math.max(0, minReais) * 100));
 }

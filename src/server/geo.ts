@@ -96,7 +96,7 @@ async function roadKm(a: Point, b: Point) {
 }
 
 export type DistanceResult =
-  | { ok: true; km: number; method: "rota" | "linha-reta"; approximate: boolean; note: string }
+  | { ok: true; km: number; method: "rota" | "linha-reta"; approximate: boolean; note: string; from: string; to: string }
   | { ok: false; error: string };
 
 /** Distância só de ida, em km (uma casa decimal). */
@@ -112,5 +112,6 @@ export async function distanceKm(from: GeoAddress, to: GeoAddress): Promise<Dist
   const notes: string[] = [];
   if (!road) notes.push("rota indisponível agora: estimativa pela distância em linha reta");
   if (approximate) notes.push("endereço localizado só pela cidade, confira os km");
-  return { ok: true, km, method: road ? "rota" : "linha-reta", approximate, note: notes.join("; ") };
+  const short = (l: string) => l.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 3).join(", ");
+  return { ok: true, km, method: road ? "rota" : "linha-reta", approximate, note: notes.join("; "), from: short(a.label), to: short(b.label) };
 }

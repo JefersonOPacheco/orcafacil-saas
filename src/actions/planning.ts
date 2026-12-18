@@ -16,14 +16,14 @@ const addr = z.object({
 });
 
 /** Distância (só ida) entre o endereço de saída do material e a obra. */
-export async function distanceAction(payload: unknown): Promise<ActionResult<{ km: number; note: string }>> {
+export async function distanceAction(payload: unknown): Promise<ActionResult<{ km: number; note: string; from: string; to: string }>> {
   return run(async () => {
     const ctx = await companyAction();
     if (!(await rateLimit(`geo:${ctx.companyId}`, 30, 600))) throw new ActionError("Muitas consultas seguidas. Espere alguns minutos ou digite os km.");
     const { from, to } = z.object({ from: addr, to: addr }).parse(payload);
     const r = await distanceKm(from, to);
     if (!r.ok) throw new ActionError(r.error);
-    return { km: r.km, note: r.note };
+    return { km: r.km, note: r.note, from: r.from, to: r.to };
   });
 }
 

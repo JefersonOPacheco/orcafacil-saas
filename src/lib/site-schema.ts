@@ -174,6 +174,8 @@ export const businessSchema = z.object({
   freightPerKm: z.coerce.number().min(0).max(1000).default(0).catch(0),
   /** Cobra a volta do caminhão também (km × 2). */
   freightRoundTrip: z.boolean().default(true).catch(true),
+  /** Frete mínimo em reais (obra perto não paga a viagem só pelos km). */
+  freightMin: z.coerce.number().min(0).max(100000).default(0).catch(0),
   /** Margem padrão (%) sobre o custo dos materiais. */
   materialsMarkupPercent: z.coerce.number().min(0).max(500).default(0).catch(0),
   /** Quantas obras a equipe toca ao mesmo tempo — a agenda avisa quando passa disso. */

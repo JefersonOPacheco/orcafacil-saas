@@ -51,6 +51,7 @@ export type Planning = {
   markupDefault: number;
   freightPerKm: number;
   freightRoundTrip: boolean;
+  freightMin: number;
   companyAddress: Address & { zip: string; number: string };
   canSeeAgenda: boolean;
   isOwner: boolean;
@@ -160,7 +161,7 @@ export function BudgetEditor({
 
   function kmChanged(v: string) {
     setFreightKm(v);
-    const cents = freightFromKm(parseDecimal(v), planning.freightPerKm, planning.freightRoundTrip);
+    const cents = freightFromKm(parseDecimal(v), planning.freightPerKm, planning.freightRoundTrip, planning.freightMin);
     if (cents > 0) setFreight(centsToInput(cents));
   }
 
@@ -177,7 +178,12 @@ export function BudgetEditor({
       });
       if (!r.ok) return setDistMsg({ ok: false, text: r.error });
       kmChanged(String(r.km).replace(".", ","));
-      setDistMsg({ ok: true, text: `${formatNumber(r.km)} km de ida${r.note ? ` (${r.note})` : ""}.` });
+      const byKm = freightFromKm(r.km, planning.freightPerKm, planning.freightRoundTrip);
+      const minApplied = planning.freightMin > 0 && byKm < Math.round(planning.freightMin * 100);
+      setDistMsg({
+        ok: true,
+        text: `${formatNumber(r.km)} km de ida, de carro (${r.from} → ${r.to})${r.note ? `; ${r.note}` : ""}.${minApplied ? " Frete mínimo aplicado." : ""}`,
+      });
     } catch {
       setDistMsg({ ok: false, text: "Não foi possível calcular agora. Digite os km." });
     } finally {
@@ -611,10 +617,23 @@ export function BudgetEditor({
                 </div>
                 <p className="mt-2 text-xs text-slate-500">
                   {planning.freightPerKm > 0
-                    ? `${formatMoney(Math.round(planning.freightPerKm * 100))} por km${planning.freightRoundTrip ? ", ida e volta" : ""}. O valor do frete pode ser ajustado à mão.`
+                    ? `${formatMoney(Math.round(planning.freightPerKm * 100))} por km${planning.freightRoundTrip ? ", ida e volta" : ""}${planning.freightMin > 0 ? `, mínimo de ${formatMoney(Math.round(planning.freightMin * 100))}` : ""}. Os km e o valor do frete podem ser ajustados à mão.`
                     : "Sem valor por km cadastrado: digite o frete à mão" + (planning.isOwner ? " ou configure em Configurações da empresa." : ".")}
                 </p>
                 {distMsg && <p className={cn("mt-1 text-sm", distMsg.ok ? "text-emerald-700" : "text-red-600")}>{distMsg.text}</p>}
+                {(address.zip || address.street) && (origin.zip || ca.street) && (
+                  <a
+                    href={googleMapsRoute(
+                      origin.zip === ca.zip && origin.number === ca.number ? ca : { zip: origin.zip, number: origin.number },
+                      address,
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-1 inline-block text-xs text-brand underline"
+                  >
+                    Conferir a rota no Google Maps ↗
+                  </a>
+                )}
               </div>
             </div>
           )}
@@ -775,6 +794,11 @@ export function BudgetEditor({
       </aside>
     </div>
   );
+}
+
+function googleMapsRoute(from: Address, to: Address) {
+  const line = (a: Address) => [[a.street, a.number].filter(Boolean).join(", "), a.district, a.city, a.state, a.zip].filter(Boolean).join(", ");
+  return `https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=${encodeURIComponent(line(from))}&destination=${encodeURIComponent(line(to))}`;
 }
 
 function groupBy<T>(arr: T[], fn: (x: T) => string) {

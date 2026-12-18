@@ -44,6 +44,7 @@ export async function saveBusinessAction(_: unknown, fd: FormData): Promise<Acti
         },
         freightPerKm: String(fd.get("freightPerKm") ?? "0").replace(",", ".") || "0",
         freightRoundTrip: fd.get("freightRoundTrip") === "on",
+        freightMin: String(fd.get("freightMin") ?? "0").replace(/\./g, "").replace(",", ".") || "0",
         materialsMarkupPercent: String(fd.get("materialsMarkupPercent") ?? "0").replace(",", ".") || "0",
         maxConcurrentProjects: fd.get("maxConcurrentProjects") ?? undefined,
         paymentTerms: fd.get("paymentTerms") ?? "",

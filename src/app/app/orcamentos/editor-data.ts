@@ -25,6 +25,7 @@ export async function loadEditorData(ctx: CompanyCtx) {
       markupDefault: settings.business.materialsMarkupPercent,
       freightPerKm: settings.business.freightPerKm,
       freightRoundTrip: settings.business.freightRoundTrip,
+      freightMin: settings.business.freightMin,
       companyAddress: materialOriginOf(settings.business),
       canSeeAgenda: ctx.role !== "COLLABORATOR",
       isOwner: ctx.role === "OWNER",
