@@ -63,6 +63,46 @@ export const contentSchema = z.object({
       priceNote: text(160, "Valor do serviço. Materiais conforme o projeto."),
     })
     .default({}),
+  /** Simulador no topo: o visitante escolhe o serviço, digita a metragem e vê uma estimativa na hora. */
+  calculator: z
+    .object({
+      show: z.boolean().default(true),
+      title: text(80, "Simule o valor do seu serviço"),
+      note: text(200, "Estimativa da mão de obra. O valor final sai na proposta, depois de conferirmos as medidas."),
+    })
+    .default({}),
+  /** Números da empresa (só use números reais). */
+  stats: z
+    .object({
+      show: z.boolean().default(false),
+      items: list(z.object({ value: text(20), label: text(60) }), 4, [
+        { value: "", label: "obras entregues" },
+        { value: "", label: "anos de experiência" },
+        { value: "", label: "de garantia" },
+      ]),
+    })
+    .default({}),
+  benefits: z
+    .object({
+      show: z.boolean().default(true),
+      title: text(80, "Por que escolher a gente"),
+      subtitle: text(200, "Cuidamos de cada detalhe para a sua obra não virar dor de cabeça."),
+      items: list(z.object({ title: text(60), text: text(200) }), 6, [
+        { title: "Preço claro desde o início", text: "Proposta detalhada, com serviço, materiais e prazo. Sem surpresa no meio da obra." },
+        { title: "Prazo combinado e cumprido", text: "Você sabe o dia de início, os dias e o horário em que a equipe vai estar no local." },
+        { title: "Obra limpa e organizada", text: "Protegemos o ambiente e deixamos tudo limpo ao final de cada etapa." },
+        { title: "Garantia por escrito", text: "Serviço feito por equipe especializada, com garantia registrada na proposta." },
+      ]),
+    })
+    .default({}),
+  /** Mostra que o cliente aprova a proposta e acompanha a obra pelo celular. */
+  digital: z
+    .object({
+      show: z.boolean().default(true),
+      title: text(80, "Você acompanha tudo pelo celular"),
+      subtitle: text(200, "Sem papelada e sem ficar perguntando como está a obra."),
+    })
+    .default({}),
   portfolio: z
     .object({
       show: z.boolean().default(true),

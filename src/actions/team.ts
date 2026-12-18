@@ -82,7 +82,7 @@ export async function saveDepartmentAction(_: unknown, fd: FormData): Promise<Ac
       active: fd.get("active") === null ? true : fd.get("active") === "on",
       sortOrder: fd.get("sortOrder") || 0,
     });
-    revalidatePath("/app/empresa");
+    revalidatePath("/app/empresa/equipe");
     revalidatePath("/app/equipe");
   });
 }
@@ -91,7 +91,7 @@ export async function deleteDepartmentAction(_: unknown, fd: FormData): Promise<
   return run(async () => {
     const ctx = await companyAction(["OWNER"]);
     await deleteDepartment(ctx, String(fd.get("id")));
-    revalidatePath("/app/empresa");
+    revalidatePath("/app/empresa/equipe");
     revalidatePath("/app/equipe");
   });
 }

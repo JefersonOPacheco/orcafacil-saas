@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { quoteRequestAction } from "@/actions/budgets";
 import { useFormAction } from "./forms";
 import { MaskedInput } from "@/components/masked-input";
@@ -30,7 +30,22 @@ export function QuoteForm({
   const { state, onSubmit, pending } = useFormAction(bound);
   const [unknown, setUnknown] = useState(false);
   const [serviceId, setServiceId] = useState("");
+  const [quantity, setQuantity] = useState("");
   const unit = services.find((s) => s.id === serviceId)?.unit ?? "m2";
+
+  // O simulador do topo preenche o serviço e a medida aqui.
+  useEffect(() => {
+    const onPrefill = (e: Event) => {
+      const d = (e as CustomEvent<{ serviceId?: string; quantity?: string }>).detail ?? {};
+      if (d.serviceId && services.some((s) => s.id === d.serviceId)) setServiceId(d.serviceId);
+      if (d.quantity) {
+        setQuantity(d.quantity);
+        setUnknown(false);
+      }
+    };
+    window.addEventListener("orcafacil:prefill", onPrefill);
+    return () => window.removeEventListener("orcafacil:prefill", onPrefill);
+  }, [services]);
 
   if (state?.ok) {
     return (
@@ -79,7 +94,15 @@ export function QuoteForm({
       <div>
         <label className="block">
           <span className="mb-1 block text-sm font-medium text-slate-700">Medida aproximada ({unit === "m2" ? "m²" : unit})</span>
-          <input name="quantity" inputMode="decimal" disabled={unknown} placeholder={unknown ? "Vamos medir para você" : "Ex.: 25"} className={field} />
+          <input
+            name="quantity"
+            inputMode="decimal"
+            disabled={unknown}
+            value={unknown ? "" : quantity}
+            onChange={(e) => setQuantity(e.target.value)}
+            placeholder={unknown ? "Vamos medir para você" : "Ex.: 25"}
+            className={field}
+          />
         </label>
         <label className="mt-2 flex items-center gap-2 text-sm text-slate-600">
           <input type="checkbox" name="unknownQuantity" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} /> Não sei a medida

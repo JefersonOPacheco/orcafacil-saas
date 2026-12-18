@@ -29,3 +29,4 @@ A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozi
 - Lista do cliente que compra o material vai sem preços; tirante (arame nº 10) contado por unidade.
 - Obra pausada (com motivo interno), exclusão de orçamento pelo administrador, card de recusados com % no painel, endereço da empresa separado da saída do material.
 - Permissões do colaborador por empresa (orçamentos e valores, clientes, etapas e fotos; padrão: tudo desligado) e perfil ao escolher o responsável.
+- Configurações da empresa em abas; site da empresa redesenhado (simulador de preço, números, diferenciais, "tudo pelo celular", galeria com filtro, barra fixa no celular).

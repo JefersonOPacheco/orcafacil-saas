@@ -59,8 +59,8 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
         actions={
           <>
             <ExportButtons kind="equipe" />
-            <Link href="/app/empresa" className="btn-secondary">
-              Gerenciar departamentos
+            <Link href="/app/empresa/equipe" className="btn-secondary">
+              Departamentos e permissões
             </Link>
           </>
         }

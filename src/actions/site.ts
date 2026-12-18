@@ -1,5 +1,6 @@
 "use server";
 
+import { getSettings } from "@/server/settings";
 import { revalidatePath } from "next/cache";
 import { companyAction } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
@@ -26,37 +27,56 @@ export async function saveContentAction(payload: unknown): Promise<ActionResult>
   });
 }
 
+const ADDR = ["zip", "street", "number", "complement", "district", "city", "state"] as const;
+const num = (v: FormDataEntryValue | null) => String(v ?? "0").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".") || "0";
+
+/**
+ * Configurações da empresa, por aba: cada formulário manda só os campos dele
+ * (o "_secao" diz quais), e o resto das configurações é mantido.
+ */
 export async function saveBusinessAction(_: unknown, fd: FormData): Promise<ActionResult> {
   return run(async () => {
     const ctx = await companyAction(["OWNER"]);
-    await saveBusiness(
-      ctx,
-      {
+    const current = (await getSettings(ctx.companyId)).business;
+    const section = String(fd.get("_secao") ?? "");
+    let patch: Record<string, unknown> = {};
+    let companyName: string | undefined;
+    if (section === "dados") {
+      companyName = String(fd.get("companyName") ?? "");
+      patch = {
         legalName: fd.get("legalName") ?? "",
         document: fd.get("document") ?? "",
+        address: Object.fromEntries(ADDR.map((k) => [k, String(fd.get(`addr_${k}`) ?? "")])),
+      };
+    } else if (section === "propostas") {
+      patch = {
         validityDays: fd.get("validityDays"),
-        maxDiscountCollaborator: String(fd.get("maxDiscountCollaborator") ?? "").replace(",", "."),
-        trackLinkDays: fd.get("trackLinkDays") ?? undefined,
-        address: Object.fromEntries(["zip", "street", "number", "complement", "district", "city", "state"].map((k) => [k, String(fd.get(`addr_${k}`) ?? "")])),
-        materialOrigin: {
-          sameAsCompany: fd.get("origin_same") === "on",
-          ...Object.fromEntries(["zip", "street", "number", "complement", "district", "city", "state"].map((k) => [k, String(fd.get(`origin_${k}`) ?? "")])),
-        },
-        freightPerKm: String(fd.get("freightPerKm") ?? "0").replace(",", ".") || "0",
+        maxDiscountCollaborator: num(fd.get("maxDiscountCollaborator")),
+        paymentTerms: fd.get("paymentTerms") ?? "",
+        proposalTerms: fd.get("proposalTerms") ?? "",
+      };
+    } else if (section === "materiais") {
+      patch = {
+        materialsMarkupPercent: num(fd.get("materialsMarkupPercent")),
+        freightPerKm: num(fd.get("freightPerKm")),
         freightRoundTrip: fd.get("freightRoundTrip") === "on",
-        freightMin: String(fd.get("freightMin") ?? "0").replace(/\./g, "").replace(",", ".") || "0",
-        materialsMarkupPercent: String(fd.get("materialsMarkupPercent") ?? "0").replace(",", ".") || "0",
-        maxConcurrentProjects: fd.get("maxConcurrentProjects") ?? undefined,
+        freightMin: num(fd.get("freightMin")),
+        materialOrigin: { sameAsCompany: fd.get("origin_same") === "on", ...Object.fromEntries(ADDR.map((k) => [k, String(fd.get(`origin_${k}`) ?? "")])) },
+      };
+    } else if (section === "obras") {
+      patch = { maxConcurrentProjects: fd.get("maxConcurrentProjects"), trackLinkDays: fd.get("trackLinkDays") };
+    } else if (section === "permissoes") {
+      patch = {
         collaborator: {
           budgets: fd.get("collab_budgets") === "on",
           clients: fd.get("collab_clients") === "on",
           projectUpdates: fd.get("collab_projectUpdates") === "on",
         },
-        paymentTerms: fd.get("paymentTerms") ?? "",
-        proposalTerms: fd.get("proposalTerms") ?? "",
-      },
-      String(fd.get("companyName") ?? ""),
-    );
+      };
+    } else {
+      throw new Error("seção inválida");
+    }
+    await saveBusiness(ctx, { ...current, ...patch }, companyName);
     await refresh(ctx.companySlug);
   });
 }

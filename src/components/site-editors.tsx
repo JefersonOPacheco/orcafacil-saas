@@ -269,6 +269,17 @@ export function ContentEditor({ initial }: { initial: SiteContent }) {
         <StringList label="Vantagens (até 4)" values={c.hero.highlights} onChange={(v) => up("hero", { highlights: v })} max={4} placeholder="Ex.: Orçamento em 24h" />
       </Block>
 
+      <Block title="Simulador de preço (no topo)" show={c.calculator.show} onShow={(v) => up("calculator", { show: v })}>
+        <p className="text-xs text-slate-500">O visitante escolhe o serviço, digita a metragem e vê a estimativa na hora; o botão leva ao pedido de orçamento já preenchido. Usa os preços de “Serviços e materiais” e só aparece com os preços visíveis no site.</p>
+        <TextIn label="Título" value={c.calculator.title} onChange={(v) => up("calculator", { title: v })} max={80} />
+        <TextIn label="Observação abaixo do botão" value={c.calculator.note} onChange={(v) => up("calculator", { note: v })} max={200} />
+      </Block>
+
+      <Block title="Números da empresa" show={c.stats.show} onShow={(v) => up("stats", { show: v })}>
+        <p className="text-xs text-slate-500">Aparecem logo abaixo do topo. Use só números reais (ex.: 350 + obras entregues, 12 anos, 1 ano de garantia). Itens sem número não aparecem.</p>
+        <ObjList values={c.stats.items} onChange={(v) => up("stats", { items: v })} max={4} empty={{ value: "", label: "" }} addLabel="+ Número" fields={[{ key: "value", label: "Número (ex.: 350+)" }, { key: "label", label: "Texto (ex.: obras entregues)" }]} />
+      </Block>
+
       <Block title="Serviços" show={c.services.show} onShow={(v) => up("services", { show: v })}>
         <div className="grid gap-4 sm:grid-cols-2">
           <TextIn label="Título" value={c.services.title} onChange={(v) => up("services", { title: v })} />
@@ -280,6 +291,22 @@ export function ContentEditor({ initial }: { initial: SiteContent }) {
           <TextIn label="Observação abaixo dos preços" value={c.services.priceNote} onChange={(v) => up("services", { priceNote: v })} />
         </div>
         <p className="text-xs text-slate-500">Os serviços e preços em si são editados em “Serviços e materiais”.</p>
+      </Block>
+
+      <Block title="Diferenciais" show={c.benefits.show} onShow={(v) => up("benefits", { show: v })}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextIn label="Título" value={c.benefits.title} onChange={(v) => up("benefits", { title: v })} />
+          <TextIn label="Subtítulo" value={c.benefits.subtitle} onChange={(v) => up("benefits", { subtitle: v })} />
+        </div>
+        <ObjList values={c.benefits.items} onChange={(v) => up("benefits", { items: v })} max={6} empty={{ title: "", text: "" }} addLabel="+ Diferencial" fields={[{ key: "title", label: "Diferencial" }, { key: "text", label: "Explicação", area: true }]} />
+      </Block>
+
+      <Block title="“Tudo pelo celular” (proposta online e acompanhamento da obra)" show={c.digital.show} onShow={(v) => up("digital", { show: v })}>
+        <p className="text-xs text-slate-500">Mostra ao cliente que ele recebe a proposta no celular, aprova com assinatura digital e acompanha a obra com fotos — tudo isso já funciona no sistema.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextIn label="Título" value={c.digital.title} onChange={(v) => up("digital", { title: v })} />
+          <TextIn label="Subtítulo" value={c.digital.subtitle} onChange={(v) => up("digital", { subtitle: v })} />
+        </div>
       </Block>
 
       <Block title="Como funciona" show={c.steps.show} onShow={(v) => up("steps", { show: v })}>

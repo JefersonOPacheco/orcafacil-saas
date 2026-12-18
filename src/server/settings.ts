@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import sharp from "sharp";
 import { z } from "zod";
-import { formatDocument, isValidDocument } from "@/lib/br";
+import { formatDocument, isValidDocument, onlyDigits } from "@/lib/br";
 import { db, schema } from "@/db";
 import { ActionError, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
@@ -43,7 +43,10 @@ export async function saveContent(ctx: CompanyCtx, raw: unknown) {
 
 export async function saveBusiness(ctx: CompanyCtx, raw: unknown, companyName?: string) {
   const business = businessSchema.parse(raw);
-  if (!isValidDocument(business.document)) throw new ActionError("CNPJ ou CPF da empresa inválido. Confira os números.");
+  // Só confere o documento quando ele muda (um CNPJ antigo errado não trava as outras abas).
+  const [cur] = await db.select({ business: schema.companySettings.business }).from(schema.companySettings).where(eq(schema.companySettings.companyId, ctx.companyId));
+  const changed = onlyDigits(parseBusiness(cur?.business).document) !== onlyDigits(business.document);
+  if (changed && !isValidDocument(business.document)) throw new ActionError("CNPJ ou CPF da empresa inválido. Confira os números.");
   business.document = formatDocument(business.document);
   await upsert(ctx.companyId, { business });
   if (companyName !== undefined) {

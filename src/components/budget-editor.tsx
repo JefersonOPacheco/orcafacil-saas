@@ -604,7 +604,7 @@ export function BudgetEditor({
                       <Input label="Número" value={origin.number} onChange={(v) => setOrigin({ ...origin, number: v })} />
                       {!ca.zip && (
                         <p className="col-span-3 text-xs text-slate-500">
-                          Dica: {planning.isOwner ? <Link className="text-brand underline" href="/app/empresa">cadastre o endereço da empresa</Link> : "peça ao administrador para cadastrar o endereço da empresa"} para não precisar digitar sempre.
+                          Dica: {planning.isOwner ? <Link className="text-brand underline" href="/app/empresa/materiais">cadastre a saída do material</Link> : "peça ao administrador para cadastrar o endereço da empresa"} para não precisar digitar sempre.
                         </p>
                       )}
                     </div>

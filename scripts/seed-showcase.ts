@@ -46,13 +46,15 @@ async function main() {
   const P = ctx(companyId, pedro, "COLLABORATOR", "Pedro Alves");
 
   await saveTheme(O, { primary: "#0f766e", accent: "#fbbf24", dark: "#042f2e", font: "moderna", headingFont: "moderna", radius: "suave", heroOverlay: 55 });
-  await saveBusiness(O, { legalName: "Silva Drywall e Gesso Ltda", document: "11.222.333/0001-81", validityDays: 15, maxDiscountCollaborator: 8, paymentTerms: "40% na aprovação, 60% na entrega. Pix ou cartão em até 6x.", proposalTerms: "Valores válidos pelo prazo indicado. Serviços não descritos serão orçados à parte. Garantia de 1 ano para a mão de obra." });
+  await saveBusiness(O, { legalName: "Silva Drywall e Gesso Ltda", document: "11.222.333/0001-81", validityDays: 15, maxDiscountCollaborator: 8, paymentTerms: "40% na aprovação, 60% na entrega. Pix ou cartão em até 6x.", proposalTerms: "Valores válidos pelo prazo indicado. Serviços não descritos serão orçados à parte. Garantia de 1 ano para a mão de obra.", collaborator: { budgets: true, clients: true, projectUpdates: true } });
   await saveContent(O, {
     seo: { title: "Silva Drywall — Forros, paredes e gesso em São Paulo", description: "Forros, paredes e revestimentos em drywall com preço claro por m². Peça seu orçamento online." },
     hero: { badge: "Atendemos toda a Grande São Paulo", title: "Forros e paredes de drywall sem sujeira e sem surpresa no preço", subtitle: "Equipe própria, obra limpa e proposta detalhada em até 24 horas. Você aprova pelo celular.", ctaPrimary: "Pedir orçamento grátis", ctaSecondary: "Ver serviços", highlights: ["Orçamento em 24h", "Garantia de 1 ano", "Parcela em 6x"] },
     about: { show: true, title: "15 anos fazendo obra limpa", text: "Somos uma empresa familiar especializada em drywall. Cuidamos de tudo: medição, material, execução e limpeza. Você acompanha cada etapa da sua obra.", bullets: ["Equipe própria e treinada", "Obra limpa e organizada", "Garantia por escrito", "Material de primeira linha"] },
     contact: { phone: "(11) 4002-8922", whatsapp: "11 98888-7777", email: "contato@silvadrywall.com.br", address: "Rua das Palmeiras, 120 — São Paulo/SP", city: "São Paulo e Grande SP", hours: "Seg a sex 8h–18h · Sáb 8h–12h", instagram: "https://instagram.com/silvadrywall", showWhatsappButton: true },
     faq: { show: true, title: "Perguntas frequentes", items: [{ q: "A visita para medir é paga?", a: "Não. A medição é gratuita em São Paulo e Grande SP." }, { q: "Quanto tempo demora um forro?", a: "Um forro de 30 m² fica pronto em 2 a 3 dias." }, { q: "Vocês fazem a pintura?", a: "Sim, entregamos com massa, lixa e pintura se você quiser." }] },
+    stats: { show: true, items: [{ value: "350+", label: "obras entregues" }, { value: "15 anos", label: "de experiência" }, { value: "1 ano", label: "de garantia" }, { value: "24h", label: "para a proposta" }] },
+    testimonials: { show: true, title: "Quem contratou, recomenda", items: [{ name: "Fernanda Castro", place: "Moema", text: "Fizeram o forro da sala e da cozinha em dois dias. Não ficou poeira nenhuma e o preço foi exatamente o da proposta." }, { name: "Ricardo Nogueira", place: "Pinheiros", text: "Gostei de acompanhar a obra pelo celular, com fotos de cada etapa. Muito profissional." }, { name: "Clínica Bem Estar", place: "Santana", text: "Dividimos as salas com parede acústica. Cumpriram o prazo e trabalharam no horário combinado com o prédio." }] },
     footer: { text: "Forros, paredes e revestimentos em drywall com garantia.", showStaffLink: true, staffLinkText: "Área da equipe" },
   });
   const file = (p: string) => new File([readFileSync(p)], p.split("/").pop()!, { type: "image/png" });
@@ -83,6 +85,8 @@ async function main() {
       items: expandKit(area, kit(k).rules),
       discountPercent: i % 5 === 0 ? 5 : 0,
       notes: "Prazo de execução: 3 a 5 dias úteis após a aprovação. Inclui limpeza da obra.",
+      startDate: `2027-01-${String(4 + (i % 20)).padStart(2, "0")}`,
+      endDate: `2027-01-${String(8 + (i % 20)).padStart(2, "0")}`,
       address: { city: "São Paulo", state: "SP", district: ["Pinheiros", "Moema", "Tatuapé", "Santana", "Vila Mariana"][i % 5] },
     });
     if (status === "draft") continue;
