@@ -191,8 +191,8 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
                   pendingText="Excluindo..."
                   confirmText={
                     b.status === "ACCEPTED"
-                      ? `Excluir de vez o orçamento nº ${b.number}? Ele foi ASSINADO pelo cliente: a assinatura e o histórico serão apagados. A obra continua, sem o vínculo com a proposta. Isso não pode ser desfeito.`
-                      : `Excluir de vez o orçamento nº ${b.number}? Isso não pode ser desfeito.`
+                      ? `Excluir de vez o orçamento nº ${b.number}? Ele foi ASSINADO pelo cliente: a proposta, a assinatura e a obra (com etapas e fotos) serão apagadas. Fica só o registro em "Excluídos". Isso não pode ser desfeito.`
+                      : `Excluir de vez o orçamento nº ${b.number}? Fica só o registro em "Excluídos". Isso não pode ser desfeito.`
                   }
                 >
                   🗑 Excluir orçamento

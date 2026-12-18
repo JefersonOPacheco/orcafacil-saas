@@ -644,17 +644,51 @@ export async function cancelBudget(ctx: CompanyCtx, id: string) {
   });
 }
 
-/** Exclui o orçamento de vez (só o dono). A obra, se existir, continua, sem o vínculo. */
+/**
+ * Exclui o orçamento de vez (só o administrador), junto com a obra criada a partir dele
+ * (etapas e fotos). Fica registrado no histórico de exclusões, com os dados principais.
+ */
 export async function deleteBudget(ctx: CompanyCtx, id: string) {
   if (ctx.role !== "OWNER") throw new ActionError("Somente o administrador exclui orçamentos.");
   const info = await db.transaction(async (tx) => {
     const row = await lockVisible(tx, ctx, id);
     const [client] = await tx.select({ name: schema.clients.name }).from(schema.clients).where(eq(schema.clients.id, row.clientId));
+    const [proj] = await tx
+      .select({
+        id: schema.projects.id,
+        name: schema.projects.name,
+        status: schema.projects.status,
+        photos: sql<number>`(select count(*) from project_photos f where f.project_id = "projects"."id")::int`,
+      })
+      .from(schema.projects)
+      .where(and(eq(schema.projects.budgetId, row.id), eq(schema.projects.companyId, ctx.companyId)));
+    if (proj) await tx.delete(schema.projects).where(eq(schema.projects.id, proj.id));
     await tx.delete(b).where(and(eq(b.id, row.id), eq(b.companyId, ctx.companyId)));
-    return { number: row.number, status: row.status, client: client?.name ?? "", totalCents: row.totalCents, signedAt: row.clientSignedAt };
+    return {
+      number: row.number,
+      status: row.status,
+      client: client?.name ?? "",
+      service: row.serviceName,
+      totalCents: row.totalCents,
+      signedAt: row.clientSignedAt,
+      project: proj ? { name: proj.name, status: proj.status, photos: Number(proj.photos) } : null,
+    };
   });
   await audit(ctx, "budget.delete", "budget", id, info);
   return info;
+}
+
+/** Histórico de exclusões de orçamentos (só o administrador vê). */
+export async function listDeletedBudgets(ctx: CompanyCtx) {
+  if (ctx.role !== "OWNER") return [];
+  const a = schema.auditLogs;
+  return db
+    .select({ id: a.id, meta: a.meta, createdAt: a.createdAt, ip: a.ip, by: schema.users.name })
+    .from(a)
+    .leftJoin(schema.users, eq(schema.users.id, a.userId))
+    .where(and(eq(a.companyId, ctx.companyId), eq(a.action, "budget.delete")))
+    .orderBy(desc(a.createdAt))
+    .limit(500);
 }
 
 /** Cria uma cópia em rascunho (nova versão). */

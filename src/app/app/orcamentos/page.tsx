@@ -41,6 +41,11 @@ export default async function BudgetsPage({ searchParams }: { searchParams: Prom
         actions={
           <>
             <ExportButtons kind="orcamentos" />
+            {ctx.role === "OWNER" && (
+              <Link href="/app/orcamentos/excluidos" className="btn-ghost text-slate-500">
+                Excluídos
+              </Link>
+            )}
             <Link href="/app/orcamentos/novo" className="btn-primary">
               + Novo orçamento
             </Link>

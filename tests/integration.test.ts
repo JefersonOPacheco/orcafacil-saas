@@ -626,7 +626,7 @@ describe("obra pausada, exclusão e recusados", () => {
     expect(proj!.pausedAt).toBeNull();
   });
 
-  it("só o dono exclui orçamento; a obra continua", async () => {
+  it("só o dono exclui orçamento; a obra vai junto e fica no histórico", async () => {
     const { deleteBudget } = await import("@/server/budgets");
     const { id } = await draftFor(A.manager, 8);
     await expect(deleteBudget(A.manager, id)).rejects.toThrow(/administrador/);
@@ -636,9 +636,11 @@ describe("obra pausada, exclusão e recusados", () => {
     const pid = (await getBudget(A.owner, id))!.projectId!;
     await deleteBudget(A.owner, id);
     expect(await getBudget(A.owner, id)).toBeNull();
-    const proj = await getProject(A.owner, pid);
-    expect(proj).not.toBeNull();
-    expect(proj!.budgetId).toBeNull();
+    expect(await getProject(A.owner, pid)).toBeNull(); // a obra vai junto
+    const { listDeletedBudgets } = await import("@/server/budgets");
+    const hist = await listDeletedBudgets(A.owner);
+    expect((hist[0].meta as { project: unknown }).project).toBeTruthy();
+    expect(await listDeletedBudgets(A.manager)).toEqual([]);
   });
 
   it("painel conta os recusados com percentual", async () => {
