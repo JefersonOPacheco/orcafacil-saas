@@ -1,4 +1,5 @@
 import { getSession } from "@/server/auth";
+import { can } from "@/server/permissions";
 import { audit } from "@/server/audit";
 import { EXPORTS, buildExport, type ExportKind } from "@/server/exports";
 import { toCsv, toXlsx } from "@/server/spreadsheet";
@@ -12,6 +13,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ tipo: st
   if (!EXPORTS[kind].roles.includes(s.company.role)) return new Response("Sem permissão", { status: 403 });
 
   const ctx = { user: s.user, userId: s.user.id, ...s.company };
+  if (kind === "orcamentos" && !(await can(ctx, "budgets"))) return new Response("Sem permissão", { status: 403 });
   const { columns, rows } = await buildExport(ctx, kind);
   const formato = new URL(req.url).searchParams.get("formato") === "xlsx" ? "xlsx" : "csv";
   const date = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });

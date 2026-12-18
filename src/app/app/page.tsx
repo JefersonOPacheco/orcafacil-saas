@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { requireCompany } from "@/server/auth";
+import { requireCompany, type CompanyCtx } from "@/server/auth";
+import { can } from "@/server/permissions";
+import { listProjects } from "@/server/clients-projects";
+import { PROJECT_STATUS } from "@/lib/budget-status";
+import { Badge } from "@/components/ui";
 import { getMonthlySeries, getStats, listBudgets, listExpiringSoon } from "@/server/budgets";
 import { getOnboarding } from "@/server/onboarding";
 import { Alert, Card, Empty, PageHeader, Stat } from "@/components/ui";
@@ -16,6 +20,7 @@ const PERIODS = [
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ periodo?: string; erro?: string }> }) {
   const ctx = await requireCompany();
+  if (!(await can(ctx, "budgets"))) return <CollaboratorHome ctx={ctx} />;
   const sp = await searchParams;
   const periodo = PERIODS.some((p) => p.v === sp.periodo) ? sp.periodo! : "365";
   const days = Number(periodo);
@@ -213,6 +218,45 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           />
         )}
       </Card>
+    </>
+  );
+}
+
+
+/** Painel do colaborador sem acesso a orçamentos: só as obras dele, sem valores. */
+async function CollaboratorHome({ ctx }: { ctx: CompanyCtx }) {
+  const [running, paused] = await Promise.all([listProjects(ctx, "IN_PROGRESS"), listProjects(ctx, "PAUSED")]);
+  const list = [...running, ...paused];
+  return (
+    <>
+      <PageHeader title={`Olá, ${ctx.user.name.split(" ")[0]}`} subtitle="Suas obras" />
+      {list.length ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {list.map((o) => {
+            const pct = o.total ? Math.round((o.done / o.total) * 100) : 0;
+            const st = PROJECT_STATUS[o.status];
+            return (
+              <Link key={o.id} href={`/app/obras/${o.id}`} className="card block p-5 transition hover:shadow-md">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-semibold text-slate-900">{o.name}</div>
+                  <Badge tone={st.tone}>{st.label}</Badge>
+                </div>
+                <div className="mt-1 text-sm text-slate-500">{o.clientName}</div>
+                <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
+                </div>
+                <div className="mt-1 text-xs text-slate-500">
+                  {o.done}/{o.total} etapas{o.startDate ? ` · ${o.startDate.split("-").reverse().join("/")} a ${(o.endDate ?? "").split("-").reverse().join("/")}` : ""}
+                </div>
+              </Link>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="card">
+          <Empty title="Nenhuma obra com você agora" text="Quando o gestor colocar você como responsável por uma obra, ela aparece aqui." />
+        </div>
+      )}
     </>
   );
 }

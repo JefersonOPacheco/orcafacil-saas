@@ -8,6 +8,7 @@ import { getStats } from "@/server/budgets";
 import { themeCssVars } from "@/lib/site-schema";
 import { ROLE_LABEL } from "@/lib/budget-status";
 import { MobileNav, SidebarNav, type NavItem } from "@/components/app-nav";
+import { collaboratorPerms } from "@/server/permissions";
 import { logoutAction } from "@/actions/auth";
 
 export const dynamic = "force-dynamic";
@@ -33,12 +34,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [settings, stats] = await Promise.all([getSettings(ctx.companyId), getStats(ctx)]);
   const toReview = ctx.role === "COLLABORATOR" ? (stats.by.REJECTED?.count ?? 0) : stats.pendingApproval + stats.requests;
 
-  const items: NavItem[] = [
-    { href: "/app", label: "Painel", icon: "home" },
-    { href: "/app/orcamentos", label: "Orçamentos", icon: "doc", badge: toReview },
-    { href: "/app/clientes", label: "Clientes", icon: "users" },
-    { href: "/app/obras", label: "Obras", icon: "build" },
-  ];
+  const perms = ctx.role === "COLLABORATOR" ? await collaboratorPerms(ctx.companyId) : { budgets: true, clients: true, projectUpdates: true };
+  const items: NavItem[] = [{ href: "/app", label: "Painel", icon: "home" }];
+  if (perms.budgets) items.push({ href: "/app/orcamentos", label: "Orçamentos", icon: "doc", badge: toReview });
+  if (perms.clients) items.push({ href: "/app/clientes", label: "Clientes", icon: "users" });
+  items.push({ href: "/app/obras", label: "Obras", icon: "build" });
   if (ctx.role !== "COLLABORATOR") items.push({ href: "/app/agenda", label: "Agenda", icon: "calendar" }, { href: "/app/desempenho", label: "Desempenho", icon: "chart" });
   if (ctx.role === "OWNER") {
     items.push(

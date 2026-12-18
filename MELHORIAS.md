@@ -28,3 +28,4 @@ A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozi
 - Prazo, dias de trabalho, horário e tipo de local obrigatórios antes de enviar; agenda mensal para gestor e dono com aviso de sobreposição.
 - Lista do cliente que compra o material vai sem preços; tirante (arame nº 10) contado por unidade.
 - Obra pausada (com motivo interno), exclusão de orçamento pelo administrador, card de recusados com % no painel, endereço da empresa separado da saída do material.
+- Permissões do colaborador por empresa (orçamentos e valores, clientes, etapas e fotos; padrão: tudo desligado) e perfil ao escolher o responsável.

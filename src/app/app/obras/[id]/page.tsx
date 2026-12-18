@@ -8,8 +8,9 @@ import { ProjectEditor } from "@/components/project-editor";
 import { PauseProject } from "@/components/pause-project";
 import { toggleStageAction } from "@/actions/projects";
 import { formatMoney } from "@/lib/calc";
-import { PROJECT_STATUS } from "@/lib/budget-status";
+import { PROJECT_STATUS, ROLE_LABEL } from "@/lib/budget-status";
 import { describeDays } from "@/lib/schedule";
+import { can } from "@/server/permissions";
 import { getProjectTracking, MAX_PHOTOS_PER_PROJECT } from "@/server/tracking";
 import { ProjectPhotos, TrackLink } from "@/components/project-photos";
 
@@ -19,7 +20,9 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const p = await getProject(ctx, id);
   if (!p) notFound();
   const canEdit = ctx.role !== "COLLABORATOR";
-  const canToggle = canEdit || p.responsibleId === ctx.userId;
+  // Colaborador responsável só atualiza etapas e fotos se a empresa liberar.
+  const canToggle = canEdit || (p.responsibleId === ctx.userId && (await can(ctx, "projectUpdates")));
+  const seeValues = await can(ctx, "budgets");
   const members = canEdit ? await listMembers(ctx.companyId) : [];
   const done = p.stages.filter((s) => s.done).length;
   const pct = p.stages.length ? Math.round((done / p.stages.length) * 100) : 0;
@@ -39,7 +42,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         actions={
           <div className="flex flex-wrap items-start justify-end gap-2">
             {canEdit && (p.status === "IN_PROGRESS" || p.status === "PAUSED") && <PauseProject projectId={p.id} paused={p.status === "PAUSED"} />}
-            {p.budget && (
+            {p.budget && seeValues && (
               <Link href={`/app/orcamentos/${p.budget.id}`} className="btn-secondary">
                 Proposta nº {p.budget.number} · {formatMoney(p.budget.totalCents)}
               </Link>
@@ -106,6 +109,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <p className="mx-4 mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">Todas as etapas foram concluídas. Mude a situação para <strong>Concluída</strong> em “Detalhes da obra”.</p>
           )}
         </Card>
+        {canEdit && (
         <Card title="Link de acompanhamento do cliente">
           <TrackLink
             projectId={p.id}
@@ -118,6 +122,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             canRegenerate={canEdit}
           />
         </Card>
+        )}
         </div>
         <div className="space-y-6 lg:col-span-3">
         <Card title="Detalhes da obra">
@@ -125,7 +130,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
             <ProjectEditor
               key={`${p.status}-${p.updatedAt.getTime()}`}
               id={p.id}
-              members={members}
+              members={members.map((m) => ({ id: m.id, name: `${m.name} — ${ROLE_LABEL[m.role]}` }))}
               initial={{
                 name: p.name,
                 status: p.status,

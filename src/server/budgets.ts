@@ -10,6 +10,7 @@ import { randomToken, sha256 } from "./crypto";
 import { calculateBudget, round2 } from "@/lib/calc";
 import { EDITABLE, STATUS_GROUPS, type BudgetStatus } from "@/lib/budget-status";
 import { parseBusiness } from "@/lib/site-schema";
+import { assertCan, can } from "./permissions";
 
 const b = schema.budgets;
 
@@ -42,6 +43,8 @@ export async function budgetScope(ctx: CompanyCtx): Promise<SQL> {
       or(inArray(b.createdById, ids), inArray(b.assignedToId, ids), and(eq(b.status, "REQUEST"), isNull(b.assignedToId))),
     )!;
   }
+  // Colaborador só vê orçamentos se a empresa liberar.
+  if (!(await can(ctx, "budgets"))) return sql`false`;
   return and(company, or(eq(b.createdById, ctx.userId), eq(b.assignedToId, ctx.userId)))!;
 }
 
@@ -326,6 +329,7 @@ async function getBusiness(companyId: string, tx: Tx | typeof db = db) {
 }
 
 export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
+  await assertCan(ctx, "budgets");
   const input = budgetInputSchema.parse(raw);
   if (input.startDate && input.endDate && input.endDate < input.startDate) throw new ActionError("O término previsto não pode ser antes do início.");
   if (input.workEnd <= input.workStart) throw new ActionError("O horário de término precisa ser depois do início.");
@@ -377,6 +381,8 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
     // Cliente
     let clientId = input.clientId;
     if (clientId) {
+      // Escolher um cliente já cadastrado exige acesso aos clientes (manter o do próprio orçamento, não).
+      if (clientId !== existing?.clientId) await assertCan(ctx, "clients");
       const [c] = await tx.select({ id: schema.clients.id }).from(schema.clients).where(and(eq(schema.clients.id, clientId), eq(schema.clients.companyId, ctx.companyId)));
       if (!c) throw new ActionError("Cliente inválido.");
     } else if (input.newClient) {

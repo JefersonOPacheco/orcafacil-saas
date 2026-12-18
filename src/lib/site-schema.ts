@@ -178,6 +178,18 @@ export const businessSchema = z.object({
   freightMin: z.coerce.number().min(0).max(100000).default(0).catch(0),
   /** Margem padrão (%) sobre o custo dos materiais. */
   materialsMarkupPercent: z.coerce.number().min(0).max(500).default(0).catch(0),
+  /** O que o colaborador pode fazer (gestor e administrador podem tudo). Padrão: o mais restrito. */
+  collaborator: z
+    .object({
+      /** Montar orçamentos (os dele, com aprovação do gestor) e ver valores. */
+      budgets: z.boolean().default(false),
+      /** Ver e cadastrar clientes. */
+      clients: z.boolean().default(false),
+      /** Concluir etapas e enviar fotos das obras em que é responsável. */
+      projectUpdates: z.boolean().default(false),
+    })
+    .default({})
+    .catch({ budgets: false, clients: false, projectUpdates: false }),
   /** Quantas obras a equipe toca ao mesmo tempo — a agenda avisa quando passa disso. */
   maxConcurrentProjects: z.coerce.number().int().min(1).max(50).default(2).catch(2),
   paymentTerms: text(1000, "50% na aprovação e 50% na entrega."),

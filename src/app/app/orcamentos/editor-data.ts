@@ -1,9 +1,11 @@
 import "server-only";
 import { materialOriginOf } from "@/lib/site-schema";
+import { can } from "@/server/permissions";
 import type { CompanyCtx } from "@/server/auth";
 import { listKits, listMaterials, listServices } from "@/server/catalog";
 import { listMembers } from "@/server/clients-projects";
 import { getSettings } from "@/server/settings";
+import { ROLE_LABEL } from "@/lib/budget-status";
 
 export async function loadEditorData(ctx: CompanyCtx) {
   const [services, materials, kits, members, settings] = await Promise.all([
@@ -18,7 +20,7 @@ export async function loadEditorData(ctx: CompanyCtx) {
     materials: materials.map((m) => ({ id: m.id, sku: m.sku, name: m.name, category: m.category, packageLabel: m.packageLabel, priceCents: m.priceCents, active: m.active })),
     // Kits com material desativado continuam funcionando, mas só com os materiais ativos.
     kits: kits.map((k) => ({ id: k.id, name: k.name, description: k.description, serviceId: k.serviceId, rules: k.rules.filter((r) => r.materialActive) })),
-    members: members.map((m) => ({ id: m.id, name: m.name })),
+    members: members.map((m) => ({ id: m.id, name: `${m.name} — ${ROLE_LABEL[m.role]}` })),
     maxDiscount: settings.business.maxDiscountCollaborator,
     defaultValidity: settings.business.validityDays,
     planning: {
@@ -29,6 +31,7 @@ export async function loadEditorData(ctx: CompanyCtx) {
       companyAddress: materialOriginOf(settings.business),
       canSeeAgenda: ctx.role !== "COLLABORATOR",
       isOwner: ctx.role === "OWNER",
+      canPickClient: await can(ctx, "clients"),
     },
   };
 }

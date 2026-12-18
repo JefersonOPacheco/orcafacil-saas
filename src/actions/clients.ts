@@ -4,9 +4,11 @@ import { revalidatePath } from "next/cache";
 import { companyAction } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
 import { listClients, saveClient } from "@/server/clients-projects";
+import { can } from "@/server/permissions";
 
 export async function searchClientsAction(q: string) {
   const ctx = await companyAction();
+  if (!(await can(ctx, "clients"))) return [];
   const rows = await listClients(ctx, String(q ?? "").slice(0, 80), 10);
   return rows.map((r) => ({ id: r.id, name: r.name, phone: r.phone, email: r.email, address: r.address }));
 }

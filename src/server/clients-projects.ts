@@ -6,10 +6,12 @@ import { db, schema } from "@/db";
 import { ActionError, type CompanyCtx } from "./auth";
 import { audit } from "./audit";
 import { budgetScope } from "./budgets";
+import { assertCan, can } from "./permissions";
 
 /* ------------------------------- clientes ------------------------------- */
 
 export async function listClients(ctx: CompanyCtx, q = "", limit = 50) {
+  await assertCan(ctx, "clients");
   const conds = [eq(schema.clients.companyId, ctx.companyId)];
   if (q.trim()) {
     const like = `%${q.trim().replace(/[%_\\]/g, (m) => "\\" + m)}%`;
@@ -33,6 +35,7 @@ export async function listClients(ctx: CompanyCtx, q = "", limit = 50) {
 }
 
 export async function getClient(ctx: CompanyCtx, id: string) {
+  if (!(await can(ctx, "clients"))) return null;
   if (!z.string().uuid().safeParse(id).success) return null;
   const [c] = await db.select().from(schema.clients).where(and(eq(schema.clients.id, id), eq(schema.clients.companyId, ctx.companyId)));
   return c ?? null;
@@ -59,6 +62,7 @@ const clientSchema = z.object({
 });
 
 export async function saveClient(ctx: CompanyCtx, raw: unknown) {
+  await assertCan(ctx, "clients");
   const { id, ...data } = clientSchema.parse(raw);
   if (id) {
     const r = await db
@@ -137,6 +141,7 @@ async function assertProject(ctx: CompanyCtx, id: string) {
 export async function toggleStage(ctx: CompanyCtx, projectId: string, stageId: string, done: boolean) {
   const proj = await assertProject(ctx, projectId);
   if (!canManageProjects(ctx) && proj.responsibleId !== ctx.userId) throw new ActionError("Sem permissão para atualizar esta obra.");
+  await assertCan(ctx, "projectUpdates");
   await db
     .update(schema.projectStages)
     .set({ done, doneAt: done ? new Date() : null })

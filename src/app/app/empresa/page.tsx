@@ -79,6 +79,25 @@ export default async function CompanySettingsPage() {
                 <span className="mt-1 block text-xs text-slate-500">A agenda avisa quando um dia passar desse número.</span>
               </label>
             </fieldset>
+            <fieldset className="space-y-3 rounded-lg border border-slate-200 p-4">
+              <legend className="px-1 text-sm font-semibold text-slate-800">O que o colaborador pode fazer</legend>
+              <p className="text-xs text-slate-500">Administrador e gestor podem tudo. Por padrão, o colaborador só acompanha as obras em que é responsável, sem ver valores.</p>
+              {(
+                [
+                  ["collab_budgets", "budgets", "Montar orçamentos e ver valores", "Só os orçamentos dele, e o gestor aprova antes de ir para o cliente."],
+                  ["collab_clients", "clients", "Ver e cadastrar clientes", "Abre a aba Clientes e a busca de clientes no orçamento."],
+                  ["collab_projectUpdates", "projectUpdates", "Concluir etapas e enviar fotos das obras", "Só nas obras em que ele é o responsável."],
+                ] as const
+              ).map(([name, key, label, help]) => (
+                <label key={name} className="flex items-start gap-3 text-sm">
+                  <input type="checkbox" name={name} defaultChecked={settings.business.collaborator[key]} className="mt-0.5 h-4 w-4" />
+                  <span>
+                    <span className="block font-medium text-slate-800">{label}</span>
+                    <span className="text-xs text-slate-500">{help}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
             <label className="block">
               <span className="label">Condições de pagamento</span>
               <textarea name="paymentTerms" defaultValue={settings.business.paymentTerms} className="input min-h-20" maxLength={1000} />

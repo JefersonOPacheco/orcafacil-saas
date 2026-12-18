@@ -63,7 +63,15 @@ beforeAll(async () => {
     other: ctxOf(a.companyId, "empresa-a", other.userId, "COLLABORATOR", "Outro"),
   };
   B = { owner: await ownerCtx(b.companyId, "empresa-b") };
+  // Os testes de fluxo usam o colaborador montando orçamentos: libera tudo na empresa A.
+  await setCollab(A.owner, { budgets: true, clients: true, projectUpdates: true });
 });
+
+async function setCollab(owner: CompanyCtx, collaborator: { budgets: boolean; clients: boolean; projectUpdates: boolean }) {
+  const { getSettings, saveBusiness } = await import("@/server/settings");
+  const cur = (await getSettings(owner.companyId)).business;
+  await saveBusiness(owner, { ...cur, collaborator });
+}
 
 async function draftFor(ctx: CompanyCtx, area = 40) {
   const services = await listServices(ctx.companyId);
@@ -650,5 +658,43 @@ describe("obra pausada, exclusão e recusados", () => {
     expect(materialOriginOf(b1).zip).toBe("01310-100");
     const b2 = parseBusiness({ address: { zip: "01310-100", number: "1000" }, materialOrigin: { sameAsCompany: false, zip: "06454-000", number: "10" } });
     expect(materialOriginOf(b2).zip).toBe("06454-000");
+  });
+});
+
+
+describe("permissões do colaborador", () => {
+  it("padrão: sem orçamentos, sem clientes e sem atualizar etapas; a empresa pode liberar", async () => {
+    const { getSettings } = await import("@/server/settings");
+    const { setProjectPaused: _p, toggleStage } = await import("@/server/clients-projects");
+    const { parseBusiness } = await import("@/lib/site-schema");
+    expect(parseBusiness({}).collaborator).toEqual({ budgets: false, clients: false, projectUpdates: false });
+    // obra com o colaborador como responsável
+    const { id } = await draftFor(A.manager, 6);
+    const { token } = await sendBudget(A.manager, id);
+    await signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const pid = (await getBudget(A.manager, id))!.projectId!;
+    const proj = await getProject(A.manager, pid);
+    await updateProject(A.manager, pid, {
+      name: proj!.name, status: "IN_PROGRESS", responsibleId: A.collab.userId, startDate: null, endDate: null, notes: "",
+      stages: proj!.stages.map((s) => ({ id: s.id, name: s.name, description: s.description, done: s.done })),
+    });
+
+    await setCollab(A.owner, { budgets: false, clients: false, projectUpdates: false });
+    expect((await getSettings(A.owner.companyId)).business.collaborator.budgets).toBe(false);
+    const services = await listServices(A.owner.companyId);
+    await expect(saveBudget(A.collab, { ...SCHED, newClient: { name: "Sem permissão" }, serviceId: services[0].id, quantity: 3 })).rejects.toThrow(/gestor/);
+    expect((await listBudgets(A.collab, {})).rows.length).toBe(0);
+    await expect(listClients(A.collab)).rejects.toThrow(/clientes/);
+    const p2 = await getProject(A.collab, pid);
+    expect(p2).not.toBeNull(); // continua vendo a obra dele
+    await expect(toggleStage(A.collab, pid, p2!.stages[1].id, true)).rejects.toThrow(/gestor/);
+    const { addPhoto } = await import("@/server/tracking");
+    await expect(addPhoto(A.collab, { projectId: pid }, new File([new Uint8Array([1])], "x.jpg"))).rejects.toThrow(/gestor/);
+    // gestor continua podendo tudo
+    await toggleStage(A.manager, pid, p2!.stages[1].id, true);
+
+    await setCollab(A.owner, { budgets: true, clients: true, projectUpdates: true });
+    await toggleStage(A.collab, pid, p2!.stages[2].id, true);
+    expect((await listClients(A.collab)).length).toBeGreaterThan(0);
   });
 });

@@ -47,6 +47,11 @@ export async function saveBusinessAction(_: unknown, fd: FormData): Promise<Acti
         freightMin: String(fd.get("freightMin") ?? "0").replace(/\./g, "").replace(",", ".") || "0",
         materialsMarkupPercent: String(fd.get("materialsMarkupPercent") ?? "0").replace(",", ".") || "0",
         maxConcurrentProjects: fd.get("maxConcurrentProjects") ?? undefined,
+        collaborator: {
+          budgets: fd.get("collab_budgets") === "on",
+          clients: fd.get("collab_clients") === "on",
+          projectUpdates: fd.get("collab_projectUpdates") === "on",
+        },
         paymentTerms: fd.get("paymentTerms") ?? "",
         proposalTerms: fd.get("proposalTerms") ?? "",
       },

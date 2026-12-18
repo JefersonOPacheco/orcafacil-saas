@@ -55,6 +55,7 @@ export type Planning = {
   companyAddress: Address & { zip: string; number: string };
   canSeeAgenda: boolean;
   isOwner: boolean;
+  canPickClient: boolean;
 };
 
 const WEEK = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
@@ -338,6 +339,7 @@ export function BudgetEditor({
         )}
 
         <Section title="1. Cliente">
+          {planning.canPickClient && (
           <div className="mb-4 inline-flex rounded-lg border border-slate-200 p-0.5 text-sm">
             {(["existing", "new"] as const).map((m) => (
               <button key={m} type="button" onClick={() => setClientMode(m)} className={cn("rounded-md px-3 py-1.5", clientMode === m ? "bg-slate-900 text-white" : "text-slate-600")}>
@@ -345,7 +347,10 @@ export function BudgetEditor({
               </button>
             ))}
           </div>
-          {clientMode === "existing" ? (
+          )}
+          {clientMode === "existing" && !planning.canPickClient && client ? (
+            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-medium">{client.name}</div>
+          ) : clientMode === "existing" ? (
             <ClientPicker
               value={client}
               onChange={(c) => {

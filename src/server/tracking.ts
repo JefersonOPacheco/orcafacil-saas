@@ -9,6 +9,7 @@ import { audit } from "./audit";
 import { appUrl } from "./email";
 import { getProject } from "./clients-projects";
 import { parseBusiness, parseContent, parseTheme } from "@/lib/site-schema";
+import { assertCan } from "./permissions";
 
 /**
  * Acompanhamento da obra pelo cliente: link só de leitura (/acompanhar/<token>)
@@ -79,6 +80,7 @@ async function assertCanEdit(ctx: CompanyCtx, projectId: string) {
   const proj = await getProject(ctx, projectId);
   if (!proj) throw new ActionError("Obra não encontrada.");
   if (ctx.role === "COLLABORATOR" && proj.responsibleId !== ctx.userId) throw new ActionError("Só o responsável ou um gestor podem mexer nas fotos desta obra.");
+  await assertCan(ctx, "projectUpdates");
   return proj;
 }
 

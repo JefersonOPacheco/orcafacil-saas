@@ -9,7 +9,7 @@ import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { SendPanel } from "@/components/send-panel";
 import { ProposalView } from "@/components/proposal-view";
-import { EDITABLE, STATUS_INFO, effectiveStatus, statusLabel, statusTone } from "@/lib/budget-status";
+import { ROLE_LABEL, EDITABLE, STATUS_INFO, effectiveStatus, statusLabel, statusTone } from "@/lib/budget-status";
 import { formatPhone } from "@/lib/br";
 import {
   approveBudgetAction, assignBudgetAction, cancelBudgetAction, duplicateBudgetAction, rejectBudgetAction, reopenBudgetAction,
@@ -211,7 +211,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
                   </option>
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.name}
+                      {m.name} — {ROLE_LABEL[m.role]}
                     </option>
                   ))}
                 </select>
