@@ -241,3 +241,19 @@ export async function setProjectPaused(ctx: CompanyCtx, id: string, pause: boole
     .where(and(eq(p.id, proj.id), eq(p.companyId, ctx.companyId)));
   await audit(ctx, pause ? "project.pause" : "project.resume", "project", proj.id, pause ? { reason: why } : { pausedSince: proj.pausedAt });
 }
+
+/** Exclui a obra (só o administrador), com etapas e fotos. Fica no histórico de exclusões. */
+export async function deleteProject(ctx: CompanyCtx, id: string) {
+  if (ctx.role !== "OWNER") throw new ActionError("Somente o administrador exclui obras.");
+  const proj = await assertProject(ctx, id);
+  const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.projectPhotos).where(eq(schema.projectPhotos.projectId, id));
+  await db.delete(p).where(and(eq(p.id, id), eq(p.companyId, ctx.companyId)));
+  await audit(ctx, "project.delete", "project", id, {
+    name: proj.name,
+    client: proj.client?.name ?? "",
+    status: proj.status,
+    photos: Number(n),
+    stagesDone: proj.stages.filter((s) => s.done).length,
+    stages: proj.stages.length,
+  });
+}

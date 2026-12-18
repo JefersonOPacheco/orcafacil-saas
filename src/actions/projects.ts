@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { companyAction } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
-import { setProjectPaused, toggleStage, updateProject } from "@/server/clients-projects";
+import { deleteProject, setProjectPaused, toggleStage, updateProject } from "@/server/clients-projects";
+import { redirect } from "next/navigation";
 
 export async function toggleStageAction(_: unknown, fd: FormData): Promise<ActionResult> {
   return run(async () => {
@@ -31,4 +32,14 @@ export async function pauseProjectAction(_: unknown, fd: FormData): Promise<Acti
     revalidatePath(`/app/obras/${id}`);
     revalidatePath("/app/obras");
   });
+}
+
+export async function deleteProjectAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  const r = await run(async () => {
+    const ctx = await companyAction(["OWNER"]);
+    await deleteProject(ctx, String(fd.get("projectId")));
+    revalidatePath("/app", "layout");
+  });
+  if (r.ok) redirect("/app/obras");
+  return r;
 }

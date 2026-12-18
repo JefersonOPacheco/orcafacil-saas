@@ -3,10 +3,10 @@ import { notFound } from "next/navigation";
 import { requireCompany } from "@/server/auth";
 import { getProject, listMembers } from "@/server/clients-projects";
 import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
-import { ActionForm } from "@/components/forms";
+import { ActionForm, SubmitButton } from "@/components/forms";
 import { ProjectEditor } from "@/components/project-editor";
 import { PauseProject } from "@/components/pause-project";
-import { toggleStageAction } from "@/actions/projects";
+import { deleteProjectAction, toggleStageAction } from "@/actions/projects";
 import { formatMoney } from "@/lib/calc";
 import { PROJECT_STATUS, ROLE_LABEL } from "@/lib/budget-status";
 import { describeDays } from "@/lib/schedule";
@@ -42,6 +42,15 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         actions={
           <div className="flex flex-wrap items-start justify-end gap-2">
             {canEdit && (p.status === "IN_PROGRESS" || p.status === "PAUSED") && <PauseProject projectId={p.id} paused={p.status === "PAUSED"} />}
+            {ctx.role === "OWNER" && (
+              <ActionForm
+                action={deleteProjectAction}
+                confirmText={`Excluir de vez a obra "${p.name}", com etapas e fotos? Fica só o registro em Orçamentos → Excluídos. Isso não pode ser desfeito.`}
+              >
+                <input type="hidden" name="projectId" value={p.id} />
+                <SubmitButton className="btn-ghost text-slate-500 hover:bg-red-50 hover:text-red-700">🗑 Excluir obra</SubmitButton>
+              </ActionForm>
+            )}
             {p.budget && seeValues && (
               <Link href={`/app/orcamentos/${p.budget.id}`} className="btn-secondary">
                 Proposta nº {p.budget.number} · {formatMoney(p.budget.totalCents)}

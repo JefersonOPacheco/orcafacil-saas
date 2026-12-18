@@ -14,15 +14,22 @@ type Meta = {
   totalCents?: number;
   signedAt?: string | null;
   project?: { name: string; status: string; photos: number } | null;
+  // obra excluída sozinha
+  name?: string;
+  photos?: number;
+  stagesDone?: number;
+  stages?: number;
 };
 
 export default async function DeletedBudgetsPage() {
   const ctx = await requireCompany(["OWNER"]);
-  const rows = await listDeletedBudgets(ctx);
+  const all = await listDeletedBudgets(ctx);
+  const rows = all.filter((r) => r.action === "budget.delete");
+  const obras = all.filter((r) => r.action === "project.delete");
   return (
     <>
-      <PageHeader title="Orçamentos excluídos" subtitle="Histórico de tudo o que foi excluído, com quem excluiu e quando. Só o administrador vê." back={{ href: "/app/orcamentos", label: "Orçamentos" }} />
-      <Card padded={false}>
+      <PageHeader title="Excluídos" subtitle="Histórico de orçamentos e obras excluídos, com quem excluiu e quando. Só o administrador vê." back={{ href: "/app/orcamentos", label: "Orçamentos" }} />
+      <Card title="Orçamentos" padded={false}>
         {rows.length ? (
           <div className="overflow-x-auto">
             <table className="table-base">
@@ -65,6 +72,39 @@ export default async function DeletedBudgetsPage() {
           <Empty title="Nenhum orçamento excluído" />
         )}
       </Card>
+      {obras.length > 0 && (
+        <Card title="Obras excluídas sozinhas" padded={false} className="mt-6">
+          <div className="overflow-x-auto">
+            <table className="table-base">
+              <thead>
+                <tr>
+                  <th>Excluída em</th>
+                  <th>Obra</th>
+                  <th>Cliente</th>
+                  <th>Andamento</th>
+                  <th>Fotos</th>
+                  <th>Por</th>
+                </tr>
+              </thead>
+              <tbody>
+                {obras.map((r) => {
+                  const m = (r.meta ?? {}) as Meta;
+                  return (
+                    <tr key={r.id}>
+                      <td className="whitespace-nowrap text-sm">{formatDate(r.createdAt, true)}</td>
+                      <td className="text-sm font-medium">{m.name ?? "—"}</td>
+                      <td className="text-sm">{m.client || "—"}</td>
+                      <td className="text-sm">{typeof m.stages === "number" ? `${m.stagesDone ?? 0}/${m.stages} etapas` : "—"}</td>
+                      <td className="text-sm">{m.photos ?? 0}</td>
+                      <td className="text-sm">{r.by ?? "—"}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </>
   );
 }

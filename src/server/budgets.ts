@@ -683,10 +683,10 @@ export async function listDeletedBudgets(ctx: CompanyCtx) {
   if (ctx.role !== "OWNER") return [];
   const a = schema.auditLogs;
   return db
-    .select({ id: a.id, meta: a.meta, createdAt: a.createdAt, ip: a.ip, by: schema.users.name })
+    .select({ id: a.id, action: a.action, meta: a.meta, createdAt: a.createdAt, ip: a.ip, by: schema.users.name })
     .from(a)
     .leftJoin(schema.users, eq(schema.users.id, a.userId))
-    .where(and(eq(a.companyId, ctx.companyId), eq(a.action, "budget.delete")))
+    .where(and(eq(a.companyId, ctx.companyId), inArray(a.action, ["budget.delete", "project.delete"])))
     .orderBy(desc(a.createdAt))
     .limit(500);
 }

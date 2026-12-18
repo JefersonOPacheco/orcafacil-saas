@@ -742,3 +742,19 @@ describe("planos e chamados", () => {
     expect(again!.ticket.status).toBe("ABERTO");
   });
 });
+
+describe("excluir obra", () => {
+  it("só o administrador exclui a obra; fica no histórico", async () => {
+    const { deleteProject } = await import("@/server/clients-projects");
+    const { listDeletedBudgets } = await import("@/server/budgets");
+    const { id } = await draftFor(A.manager, 4);
+    const { token } = await sendBudget(A.manager, id);
+    await signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const pid = (await getBudget(A.manager, id))!.projectId!;
+    await expect(deleteProject(A.manager, pid)).rejects.toThrow(/administrador/);
+    await deleteProject(A.owner, pid);
+    expect(await getProject(A.owner, pid)).toBeNull();
+    const hist = await listDeletedBudgets(A.owner);
+    expect(hist.some((h) => h.action === "project.delete")).toBe(true);
+  });
+});
