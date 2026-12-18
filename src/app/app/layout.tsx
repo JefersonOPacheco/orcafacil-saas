@@ -71,16 +71,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   ];
   const switchHref = companies.length > 1 ? "/escolher-empresa" : undefined;
   const doc = formatDocument(settings.business.document);
-  // Topo no estilo "portal": faixa escura fina + barra clara na cor da marca do OrçaFácil.
-  const barBg = `color-mix(in srgb, ${platform.color} 32%, #ffffff)`;
-  const stripBg = `color-mix(in srgb, ${platform.color} 55%, #0f172a)`;
+  const accent = platform.color;
 
   return (
     <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen bg-slate-50">
       <RefreshOnFocus />
-      <header className="no-print sticky top-0 z-40 shadow-sm">
-        <div className="h-1.5" style={{ background: stripBg }} />
-        <div className="flex h-16 items-center gap-2 px-3 sm:gap-4 sm:px-5" style={{ background: barBg }}>
+      <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white/95 backdrop-blur">
+        {/* Linha fina na cor da marca do OrçaFácil */}
+        <div className="h-[3px]" style={{ background: `linear-gradient(90deg, ${accent}, color-mix(in srgb, ${accent} 45%, #ffffff))` }} />
+        <div className="flex h-16 items-center gap-2 px-3 sm:gap-4 sm:px-5">
           <div className="lg:hidden">
             <MobileNav
               items={mobileItems}
@@ -95,41 +94,40 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/app" className="shrink-0" aria-label={`${platform.name} — início`}>
             <PlatformMark brand={platform} />
           </Link>
-          <form action="/app/busca" role="search" className="ml-2 hidden max-w-md flex-1 md:block lg:ml-8">
+          <form action="/app/busca" role="search" className="ml-2 hidden max-w-md flex-1 md:block lg:ml-10">
             <label className="relative block">
               <span className="sr-only">Buscar</span>
-              <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
+              <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
                 name="q"
                 type="search"
-                placeholder="Busque por clientes, orçamentos, obras…"
-                className="h-10 w-full rounded-xl border border-white bg-white pl-10 pr-3 text-sm text-slate-800 shadow-sm outline-none placeholder:text-slate-400 focus:border-slate-300 focus:ring-2 focus:ring-white/60"
+                placeholder="Buscar clientes, orçamentos, obras…"
+                className="h-10 w-full rounded-full border border-transparent bg-slate-100 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:bg-slate-200/60 focus:border-slate-300 focus:bg-white focus:ring-4 focus:ring-slate-100"
               />
             </label>
           </form>
-          <div className="ml-auto flex items-center gap-1 sm:gap-2">
-            <div className="hidden items-center gap-3 rounded-xl bg-white/80 px-3 py-1.5 shadow-sm sm:flex">
-              <Icon name="briefcase" className="h-5 w-5 shrink-0 text-slate-700" />
-              <div className="min-w-0 max-w-[150px] lg:max-w-[210px]">
-                <div className="truncate text-xs font-bold uppercase tracking-wide text-slate-900" title={ctx.companyName}>
+          <div className="ml-auto flex items-center gap-1 sm:gap-3">
+            <div className="hidden items-center gap-2.5 rounded-full border border-slate-200 py-1 pl-1 pr-4 sm:flex">
+              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600">
+                <Icon name="briefcase" className="h-4 w-4" />
+              </span>
+              <div className="min-w-0 max-w-[150px] leading-tight lg:max-w-[220px]">
+                <div className="truncate text-[13px] font-semibold text-slate-900" title={ctx.companyName}>
                   {ctx.companyName}
                 </div>
-                <div className="truncate text-[11px] text-slate-600">{doc || ROLE_LABEL[ctx.role]}</div>
+                <div className="truncate text-[11px] text-slate-500">{doc || ROLE_LABEL[ctx.role]}</div>
               </div>
               {switchHref && (
-                <>
-                  <span className="h-6 w-px bg-slate-300" />
-                  <Link href={switchHref} className="text-xs font-bold text-slate-900 underline underline-offset-2 hover:text-brand">
-                    Trocar
-                  </Link>
-                </>
+                <Link href={switchHref} className="ml-1 rounded-full px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-900">
+                  Trocar
+                </Link>
               )}
             </div>
-            <Link href="/app/suporte" className="relative grid h-10 w-10 place-items-center rounded-full text-slate-800 hover:bg-black/5" aria-label="Ajuda e suporte" title="Ajuda e suporte">
-              <Icon name="help" className="h-6 w-6" />
-              {supportUnread > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
+            <Link href="/app/suporte" className="relative grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Ajuda e suporte" title="Ajuda e suporte">
+              <Icon name="help" className="h-5 w-5" />
+              {supportUnread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
             </Link>
-            <UserMenu name={ctx.user.name} email={ctx.user.email} roleLabel={`${ROLE_LABEL[ctx.role]} · ${ctx.companyName}`} links={userLinks} logout={logoutAction} />
+            <UserMenu name={ctx.user.name} email={ctx.user.email} roleLabel={`${ROLE_LABEL[ctx.role]} · ${ctx.companyName}`} links={userLinks} logout={logoutAction} accent={accent} />
           </div>
         </div>
       </header>

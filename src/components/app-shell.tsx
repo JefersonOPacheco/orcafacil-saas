@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Icon, SidebarNav, type NavItem } from "./app-nav";
+import { SidebarNav, type NavItem } from "./app-nav";
 import { InstallApp } from "./install-app";
 import { cn } from "./ui";
 
@@ -14,14 +14,22 @@ export function UserMenu({
   roleLabel,
   links,
   logout,
+  accent = "#1d4ed8",
 }: {
   name: string;
   email: string;
   roleLabel: string;
   links: { href: string; label: string; external?: boolean }[];
   logout: () => Promise<void>;
+  accent?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const initials = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
   const box = useRef<HTMLDivElement>(null);
   const path = usePathname();
   useEffect(() => setOpen(false), [path]);
@@ -44,16 +52,16 @@ export function UserMenu({
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="flex items-center gap-2 rounded-xl px-2 py-1.5 text-left hover:bg-black/5"
+        className="flex items-center gap-2 rounded-full py-1 pl-1 pr-2 text-left hover:bg-slate-100"
       >
-        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full border-2 border-slate-800/70 text-slate-800">
-          <Icon name="user" className="h-4 w-4" />
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-semibold text-white shadow-sm" style={{ background: accent }}>
+          {initials || "?"}
         </span>
-        <span className="hidden min-w-0 max-w-[170px] xl:block">
-          <span className="block truncate text-xs font-bold text-slate-900">{name}</span>
-          <span className="block truncate text-[11px] text-slate-700">{email}</span>
+        <span className="hidden min-w-0 max-w-[170px] leading-tight xl:block">
+          <span className="block truncate text-[13px] font-semibold text-slate-900">{name}</span>
+          <span className="block truncate text-[11px] text-slate-500">{email}</span>
         </span>
-        <svg viewBox="0 0 24 24" className={cn("hidden h-4 w-4 text-slate-800 transition sm:block", open && "rotate-180")} fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
+        <svg viewBox="0 0 24 24" className={cn("hidden h-4 w-4 text-slate-400 transition sm:block", open && "rotate-180")} fill="none" stroke="currentColor" strokeWidth={2.2} aria-hidden>
           <path d="M6 9l6 6 6-6" />
         </svg>
       </button>
@@ -109,7 +117,7 @@ export function CollapsibleSidebar({ items, header }: { items: NavItem[]; header
   return (
     <aside
       className={cn(
-        "no-print sticky top-[4.375rem] hidden h-[calc(100vh-4.375rem)] shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] lg:flex",
+        "no-print sticky top-[4.25rem] hidden h-[calc(100vh-4.25rem)] shrink-0 flex-col border-r border-slate-200 bg-white transition-[width] lg:flex",
         collapsed ? "w-[4.5rem]" : "w-64",
       )}
     >

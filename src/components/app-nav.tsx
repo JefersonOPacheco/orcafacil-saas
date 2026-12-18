@@ -112,7 +112,7 @@ export function MobileNav({
     <>
       <button
         type="button"
-        className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-800 hover:bg-black/5"
+        className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-100"
         onClick={() => setOpen(true)}
         aria-label="Abrir menu"
         aria-expanded={open}
