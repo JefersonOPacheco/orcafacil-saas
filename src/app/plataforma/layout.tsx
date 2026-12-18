@@ -4,6 +4,7 @@ import { logoutAction } from "@/actions/auth";
 import { eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { unreadForPlatform } from "@/server/support";
+import { getPlatformBrand } from "@/server/platform-brand";
 
 export const dynamic = "force-dynamic";
 
@@ -12,13 +13,14 @@ export default async function PlatformLayout({ children }: { children: React.Rea
   const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(schema.platformLeads).where(eq(schema.platformLeads.status, "NEW"));
   const newLeads = Number(n);
   const openTickets = await unreadForPlatform();
+  const brand = await getPlatformBrand();
   return (
     <div className="min-h-screen">
       <header className="border-b border-slate-200 bg-slate-900 text-white">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4">
           <div className="flex items-center gap-1 overflow-x-auto">
             <Link href="/plataforma" className="mr-3 whitespace-nowrap font-semibold">
-              OrçaFácil · Plataforma
+              {brand.name} · Plataforma
             </Link>
             <Link href="/plataforma" className="whitespace-nowrap rounded px-2 py-1 text-sm text-slate-300 hover:bg-white/10 hover:text-white">
               Empresas

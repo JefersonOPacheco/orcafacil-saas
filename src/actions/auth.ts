@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db, schema } from "@/db";
 import {
   ActionError, clearRateLimit, createSession, destroyAllSessionsOf, destroySession, getClientIp, getSession, hashPassword,
-  rateLimit, requireUser, verifyDummy, verifyPassword,
+  rateLimit, requireUser, switchSessionCompany, userCompanies, verifyDummy, verifyPassword,
 } from "@/server/auth";
 import { audit } from "@/server/audit";
 import { run, type ActionResult } from "@/server/action";
@@ -54,7 +54,9 @@ export async function loginAction(_: unknown, fd: FormData): Promise<ActionResul
   await db.update(schema.users).set({ lastLoginAt: new Date() }).where(eq(schema.users.id, user.id));
   await createSession(user.id, active?.companyId ?? null);
   await audit({ userId: user.id, companyId: active?.companyId }, "auth.login");
-  redirect(user.mustChangePassword ? "/trocar-senha" : active ? "/app" : "/plataforma");
+  // Quem trabalha em mais de uma empresa escolhe em qual entrar.
+  const many = memberships.filter((m) => m.status === "ACTIVE").length > 1;
+  redirect(user.mustChangePassword ? "/trocar-senha" : many ? "/escolher-empresa" : active ? "/app" : "/plataforma");
 }
 
 export async function logoutAction() {
@@ -116,5 +118,18 @@ export async function resetPasswordWithTokenAction(token: string, _: unknown, fd
     await completePasswordReset(token, { password: fd.get("password"), confirm: fd.get("confirm") });
   });
   if (r.ok) redirect("/login?senha=redefinida");
+  return r;
+}
+
+export async function chooseCompanyAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  const r = await run(async () => {
+    const s = await requireUser();
+    const companyId = String(fd.get("companyId") ?? "");
+    const list = await userCompanies(s.user.id);
+    if (!list.some((c) => c.companyId === companyId)) throw new ActionError("Você não tem acesso a esta empresa.");
+    await switchSessionCompany(companyId);
+    await audit({ userId: s.user.id, companyId }, "auth.switch_company");
+  });
+  if (r.ok) redirect("/app");
   return r;
 }

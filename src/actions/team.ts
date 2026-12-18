@@ -15,7 +15,7 @@ async function emailAccess(ctx: CompanyCtx, p: { email: string; name: string; pa
     companyName: ctx.companyName,
     password: p.password,
     employeeCode: p.employeeCode,
-    loginUrl: `${await appUrl()}/login?empresa=${ctx.companySlug}`,
+    loginUrl: `${await appUrl()}/login`,
     color: settings.theme.primary,
     reset: p.reset,
     replyTo: settings.content.contact.email || ctx.user.email,

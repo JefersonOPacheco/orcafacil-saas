@@ -15,6 +15,7 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 11. [ ] **Pedido pelo site com mais de um serviço** (hoje o cliente escolhe um; a equipe adiciona os outros).
 
 ## Pendências de configuração
+- Enviar o logo do OrçaFácil em /plataforma/vitrine › Sua marca (sem ele, o login mostra a inicial e o nome).
 - Preencher WhatsApp e preços em /plataforma → Página de vendas.
 - Deixar a empresa /demo completa (logo, fotos, serviços) ou apontar o "site de exemplo" para outra empresa.
 - Tornar o repositório do GitHub privado.
@@ -24,6 +25,7 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
 ## Feito em 18/12/2026
+- Login único com a marca do OrçaFácil (logo e cor em Plataforma › Página de vendas › Sua marca); cada pessoa entra direto na sua empresa; quem está em mais de uma escolhe ao entrar e troca pelo menu; app do celular com a marca da plataforma.
 - Site da empresa virou opcional: cadastro pergunta "Só o sistema" ou "Sistema + site"; sem site, o menu vira "Minha marca" e o endereço público sai do ar; página de vendas apresenta o site como opcional ("Precisa de mais?" e dúvida "Preciso ter um site?").
 - Materiais com "atualizado em dd/mm" e aviso de preço antigo (mais de 30 dias) no catálogo e no orçamento; salvar ou importar a planilha marca o preço como conferido.
 - Botão "Pedir cotação" no orçamento: lista de materiais e quantidades (sem preços) para a loja, pelo WhatsApp da loja cadastrada em Configurações › Materiais e frete.

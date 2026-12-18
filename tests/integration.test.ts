@@ -5,7 +5,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, set: () => {}, delete: () => {} }),
 }));
 
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { resetDb } from "./support/db";
 import type { CompanyCtx } from "@/server/auth";
@@ -827,5 +827,19 @@ describe("empresa só com o sistema (sem site)", () => {
     await updateBilling({ userId: admin.id }, companyId, { plan: "ESSENCIAL", extraUsers: 0, paidUntil: "", billingNote: "", siteEnabled: true });
     expect((await companyPlan(companyId)).siteEnabled).toBe(true);
     expect((await getOnboarding(companyId)).some((s) => s.key === "fotos")).toBe(true);
+  });
+});
+
+describe("login único", () => {
+  it("lista as empresas ativas da pessoa (para escolher em qual entrar)", async () => {
+    const { userCompanies } = await import("@/server/auth");
+    expect((await userCompanies(A.manager.userId)).map((c) => c.name)).toEqual(["Empresa A"]);
+    await db.insert(schema.memberships).values({ userId: A.manager.userId, companyId: B.owner.companyId, role: "COLLABORATOR" });
+    const both = await userCompanies(A.manager.userId);
+    expect(both.map((c) => c.name)).toEqual(["Empresa A", "Empresa B"]);
+    await db.update(schema.companies).set({ status: "SUSPENDED" }).where(eq(schema.companies.id, B.owner.companyId));
+    expect((await userCompanies(A.manager.userId)).length).toBe(1);
+    await db.update(schema.companies).set({ status: "ACTIVE" }).where(eq(schema.companies.id, B.owner.companyId));
+    await db.delete(schema.memberships).where(and(eq(schema.memberships.companyId, B.owner.companyId), eq(schema.memberships.userId, A.manager.userId)));
   });
 });

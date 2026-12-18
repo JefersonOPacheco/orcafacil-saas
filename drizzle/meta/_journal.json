@@ -92,6 +92,13 @@
       "when": 1797620847160,
       "tag": "0012_site_opcional",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797622806370,
+      "tag": "0013_marca_plataforma",
+      "breakpoints": true
     }
   ]
 }

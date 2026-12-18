@@ -1,21 +1,16 @@
 import "server-only";
 import sharp from "sharp";
-import { and, eq } from "drizzle-orm";
-import { db, schema } from "@/db";
-import { getSession } from "./auth";
-import { getSettings } from "./settings";
+import { getPlatformBrand, platformLogo } from "./platform-brand";
 
-/** Empresa do usuário logado (para o app sair com o nome, a cor e o ícone dela). */
+/** O app instalado é o da plataforma (mesmo login para todas as empresas): nome, cor e logo do OrçaFácil. */
 export async function pwaBrand() {
-  const s = await getSession().catch(() => null);
-  if (!s?.company) return { companyId: null as string | null, name: "OrçaFácil", short: "OrçaFácil", color: "#1d4ed8", iconAssetId: null as string | null };
-  const settings = await getSettings(s.company.companyId);
+  const b = await getPlatformBrand();
   return {
-    companyId: s.company.companyId,
-    name: s.company.companyName,
-    short: s.company.companyName.length > 12 ? s.company.companyName.split(" ")[0].slice(0, 12) : s.company.companyName,
-    color: settings.theme.primary,
-    iconAssetId: settings.faviconAssetId ?? settings.logoAssetId,
+    name: b.name,
+    short: b.name.length > 12 ? b.name.slice(0, 12) : b.name,
+    color: b.color,
+    /** Muda quando o logo muda, para o celular buscar o ícone novo. */
+    iconAssetId: b.version,
   };
 }
 
@@ -32,20 +27,15 @@ function defaultIconSvg(size: number, color: string) {
 /** Ícone quadrado do app. Usa o ícone/logo da empresa sobre fundo branco; senão, o desenho padrão na cor da marca. */
 export async function pwaIcon(size: number, maskable: boolean) {
   const brand = await pwaBrand();
-  if (brand.iconAssetId && brand.companyId) {
-    const [a] = await db
-      .select({ data: schema.assets.data })
-      .from(schema.assets)
-      .where(and(eq(schema.assets.id, brand.iconAssetId), eq(schema.assets.companyId, brand.companyId)));
-    if (a) {
-      // Ícone "maskable" precisa de margem (o Android corta em círculo).
-      const inner = Math.round(size * (maskable ? 0.62 : 0.8));
-      const logo = await sharp(a.data).resize(inner, inner, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } }).png().toBuffer();
-      return sharp({ create: { width: size, height: size, channels: 4, background: "#ffffff" } })
-        .composite([{ input: logo, gravity: "center" }])
-        .png()
-        .toBuffer();
-    }
+  const logo = await platformLogo();
+  if (logo) {
+    // Ícone "maskable" precisa de margem (o Android corta em círculo).
+    const inner = Math.round(size * (maskable ? 0.62 : 0.8));
+    const img = await sharp(logo).resize(inner, inner, { fit: "contain", background: { r: 255, g: 255, b: 255, alpha: 0 } }).png().toBuffer();
+    return sharp({ create: { width: size, height: size, channels: 4, background: "#ffffff" } })
+      .composite([{ input: img, gravity: "center" }])
+      .png()
+      .toBuffer();
   }
   return sharp(defaultIconSvg(size, brand.color)).png().toBuffer();
 }

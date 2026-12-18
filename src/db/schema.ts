@@ -609,6 +609,8 @@ export const auditLogs = pgTable(
 export const platformSettings = pgTable("platform_settings", {
   id: integer("id").primaryKey().default(1),
   data: jsonb("data").notNull().default({}),
+  /** Logo da plataforma (PNG), usado no login, no app instalado e na página de vendas. */
+  logo: bytea("logo"),
   updatedAt: updatedAt(),
 });
 

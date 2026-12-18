@@ -153,6 +153,7 @@ CPF/CNPJ/telefone/CEP com máscara e validação; exportação Excel/CSV; import
 - Excluir orçamento apaga a obra junto, com histórico só para o administrador.
 - Materiais: preços vêm da loja da empresa (Obramax no caso do dono). Sem integração automática por enquanto: planilha + aviso de preço antigo (30 dias) + botão "Pedir cotação". Integração só com parceria formal com a loja.
 - Catálogo padrão de drywall: preço do serviço = só mão de obra; material pelos kits com margem. Valores de referência de SP em `docs/PESQUISA-DRYWALL.md`.
+- **Login único com a marca da plataforma**: todos entram em /login (logo, cor e nome do OrçaFácil, definidos em /plataforma/vitrine › Sua marca) e caem na própria empresa; quem está em mais de uma empresa escolhe em /escolher-empresa ("Trocar de empresa" no menu). App instalado no celular = OrçaFácil. Marca de cada empresa: painel dela, propostas, acompanhamento da obra e site. Rodapé do painel: "Feito com OrçaFácil". Os sites das empresas continuam com endereços próprios (/slug).
 - **Site é opcional** (vendido à parte, em qualquer plano). Empresa nova nasce "Só o sistema" (escolha no cadastro em /plataforma; liga/desliga depois em /plataforma/[id] › Plano e cobrança). Sem site: /slug dá 404, sem pedido pelo site, menu "Minha marca" (logo, cores e contato das propostas), sem "Ver site". Empresas antigas ficaram com site.
 - Orçamento pode ter **vários serviços**; o pedido pelo site continua com um serviço (a equipe adiciona os outros ao montar a proposta).
 - **Não fazer**: avisar o responsável na hora em que o cliente abre a proposta (o dono não quis).
@@ -204,6 +205,7 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
 - Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.
 - Apresentações (completa e resumida) e resumo escrito do sistema para compartilhar.
+- Login único com a marca do OrçaFácil (logo enviado na Página de vendas), escolha de empresa para quem está em mais de uma, app instalado com a marca da plataforma (migração 0013).
 - Site opcional: cadastro pergunta "Só o sistema" ou "Sistema + site" (padrão: só o sistema); página de vendas fala do site como opcional (migração 0012).
 - Preço atualizado em / aviso de preço antigo; botão "Pedir cotação" (WhatsApp da loja); catálogo padrão de drywall revisado (sanca, cortineiro, nicho) e botão "Completar com o catálogo padrão" (migração 0011). Empresa Demonstração: catálogo completado e serviços renomeados (preços antigos mantidos).
 - **Vários serviços no mesmo orçamento** (parede + forro + sanca…), com kits por serviço, proposta com uma linha por serviço e obra com as etapas de todos (tabela `budget_services`, migração 0010).

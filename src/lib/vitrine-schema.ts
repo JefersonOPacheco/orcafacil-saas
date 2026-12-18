@@ -15,6 +15,13 @@ export const vitrineSchema = z.object({
     .object({
       name: t(40, "OrçaFácil"),
       tagline: t(80, "Orçamentos, propostas e obras em um só lugar"),
+      /** Cor da marca da plataforma (login, app instalado). */
+      color: z
+        .string()
+        .trim()
+        .regex(/^#[0-9a-fA-F]{6}$/)
+        .default("#1d4ed8")
+        .catch("#1d4ed8"),
     })
     .default({}),
   contact: z

@@ -40,7 +40,7 @@ export async function createCompanyAction(_: unknown, fd: FormData): Promise<Act
         companyName: name,
         password: r.password,
         employeeCode: "0001",
-        loginUrl: `${await appUrl()}/login?empresa=${slug}`,
+        loginUrl: `${await appUrl()}/login`,
       });
     }
     return { password: emailSent ? null : r.password, slug, existingUser: r.existingUser, emailSent };
@@ -78,7 +78,7 @@ export async function resetOwnerPasswordAction(_: unknown, fd: FormData): Promis
     const companyId = String(fd.get("id"));
     const r = await resetOwnerPassword(actor, companyId);
     const [c] = await db.select().from(schema.companies).where(eq(schema.companies.id, companyId));
-    const emailSent = await sendAccessEmail({ to: r.email, name: r.name, companyName: c.name, password: r.password, reset: true, loginUrl: `${await appUrl()}/login?empresa=${c.slug}` });
+    const emailSent = await sendAccessEmail({ to: r.email, name: r.name, companyName: c.name, password: r.password, reset: true, loginUrl: `${await appUrl()}/login` });
     return emailSent ? { emailSent, email: r.email } : { emailSent, email: r.email, password: r.password };
   });
 }

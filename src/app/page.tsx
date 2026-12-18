@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { demoAvailable, getVitrine } from "@/server/vitrine";
+import { getPlatformBrand } from "@/server/platform-brand";
 import { waLink } from "@/lib/vitrine-schema";
 import { LeadForm } from "@/components/lead-form";
 import { SiteMobileNav } from "@/components/site-mobile-nav";
@@ -95,6 +96,7 @@ const EXTRAS = [
 
 export default async function Home() {
   const v = await getVitrine();
+  const brand = await getPlatformBrand();
   const hasDemo = await demoAvailable(v.demoSlug);
   const wa = waLink(v.contact.whatsapp, v.contact.whatsappMessage);
   const primaryHref = wa || "#contato";
@@ -111,12 +113,19 @@ export default async function Home() {
       <header className="sticky top-0 z-40 border-b border-slate-100 bg-white/90 backdrop-blur">
         <div className="relative mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4">
           <a href="#topo" className="flex items-center gap-2 text-lg font-bold text-slate-900">
-            <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-600 text-white">
-              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 13l2.5 2.5 4.5-5" />
-              </svg>
-            </span>
-            {v.brand.name}
+            {brand.logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={brand.logoUrl} alt={v.brand.name} className="h-9 w-auto max-w-[200px] object-contain" />
+            ) : (
+              <>
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-blue-600 text-white">
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    <path d="M9 4h6v3H9zM7 5.5H5.5v15h13v-15H17M8.5 13l2.5 2.5 4.5-5" />
+                  </svg>
+                </span>
+                {v.brand.name}
+              </>
+            )}
           </a>
           <nav className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex">
             {nav.map(([h, l]) => (

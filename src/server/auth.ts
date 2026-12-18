@@ -3,7 +3,7 @@ import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 import { db, schema } from "@/db";
 import { randomToken, sha256 } from "./crypto";
 import type { Role } from "@/lib/budget-status";
@@ -69,6 +69,24 @@ export async function createSession(userId: string, companyId: string | null) {
     path: "/",
     expires: expiresAt,
   });
+}
+
+/** Troca a empresa da sessão atual (quem trabalha em mais de uma empresa). */
+export async function switchSessionCompany(companyId: string) {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
+  if (!token) throw new ActionError("Faça login novamente.");
+  await db.update(schema.sessions).set({ companyId }).where(eq(schema.sessions.tokenHash, sha256(token)));
+}
+
+/** Empresas ativas de que a pessoa faz parte. */
+export async function userCompanies(userId: string) {
+  return db
+    .select({ companyId: schema.companies.id, name: schema.companies.name, slug: schema.companies.slug, role: schema.memberships.role })
+    .from(schema.memberships)
+    .innerJoin(schema.companies, eq(schema.companies.id, schema.memberships.companyId))
+    .where(and(eq(schema.memberships.userId, userId), eq(schema.memberships.active, true), eq(schema.companies.status, "ACTIVE")))
+    .orderBy(asc(schema.companies.name));
 }
 
 export async function destroySession() {

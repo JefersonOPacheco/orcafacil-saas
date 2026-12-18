@@ -13,6 +13,9 @@ import { companyPlan } from "@/server/plan";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { unreadForCompany } from "@/server/support";
 import { logoutAction } from "@/actions/auth";
+import { userCompanies } from "@/server/auth";
+import { getPlatformBrand } from "@/server/platform-brand";
+import { PlatformMark } from "@/components/platform-mark";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +57,8 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
   if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" });
   const supportUnread = await unreadForCompany(ctx.companyId);
+  const [companies, platform] = await Promise.all([userCompanies(ctx.userId), getPlatformBrand()]);
+  if (companies.length > 1) items.push({ href: "/escolher-empresa", label: "Trocar de empresa", icon: "swap" });
   items.push({ href: "/app/suporte", label: "Suporte", icon: "help", badge: supportUnread });
   items.push({ href: "/app/perfil", label: "Minha conta", icon: "user" });
   if (ctx.user.isPlatformAdmin) items.push({ href: "/plataforma", label: "Plataforma", icon: "shield" });
@@ -99,6 +104,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <button className="btn-ghost btn-sm">Sair</button>
             </form>
           </div>
+          <a href="/" target="_blank" rel="noopener" className="mt-4 flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-600" title={platform.name}>
+            <span>Feito com</span>
+            <PlatformMark brand={platform} size="sm" />
+          </a>
         </div>
       </aside>
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">

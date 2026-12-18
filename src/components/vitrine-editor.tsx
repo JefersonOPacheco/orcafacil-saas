@@ -50,6 +50,13 @@ export function VitrineEditor({ initial }: { initial: Vitrine }) {
           <T label="Nome do produto" value={v.brand.name} onChange={(x) => up("brand", { name: x })} max={40} />
           <T label="Frase curta" value={v.brand.tagline} onChange={(x) => up("brand", { tagline: x })} max={80} />
         </div>
+        <label className="flex items-center gap-3">
+          <input type="color" value={v.brand.color} onChange={(e) => up("brand", { color: e.target.value })} className="h-10 w-14 cursor-pointer rounded border border-slate-200" aria-label="Cor da marca" />
+          <span className="text-sm">
+            <span className="font-medium">Cor da marca</span>
+            <span className="block text-xs text-slate-500">Usada no login e no app instalado no celular.</span>
+          </span>
+        </label>
         <T label="Selo acima do título" value={v.hero.badge} onChange={(x) => up("hero", { badge: x })} max={60} />
         <T label="Título" value={v.hero.title} onChange={(x) => up("hero", { title: x })} max={120} />
         <T label="Subtítulo" area value={v.hero.subtitle} onChange={(x) => up("hero", { subtitle: x })} max={300} />

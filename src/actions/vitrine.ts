@@ -48,3 +48,13 @@ export async function updateLeadAction(_: unknown, fd: FormData): Promise<Action
     revalidatePath("/plataforma/interessados");
   });
 }
+
+/** Logo da plataforma (login, app instalado e página de vendas). */
+export async function platformLogoAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const actor = await platformActor();
+    const { savePlatformLogo } = await import("@/server/platform-brand");
+    await savePlatformLogo(actor, fd.get("remove") === "1" ? null : (fd.get("file") as File));
+    revalidatePath("/", "layout");
+  });
+}
