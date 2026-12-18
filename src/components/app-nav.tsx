@@ -13,6 +13,8 @@ const ICONS: Record<string, string> = {
   calendar: "M4 6h16v14H4zM4 10h16M8 3v4M16 3v4M8 14h2M14 14h2M8 17h2",
   help: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2M12 17h.01",
   swap: "M7 7h13l-3-3M17 17H4l3 3",
+  briefcase: "M3 8h18v12H3zM8 8V5h8v3M3 13h18",
+  search: "M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3",
   star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
   doc: "M7 3h7l5 5v13H7zM14 3v5h5M9 13h6M9 17h6",
   users: "M16 19v-1a4 4 0 00-4-4H6a4 4 0 00-4 4v1M9 10a3 3 0 100-6 3 3 0 000 6zM22 19v-1a4 4 0 00-3-3.9M16 4.1a3 3 0 010 5.8",
@@ -34,7 +36,7 @@ export function Icon({ name, className = "h-4 w-4" }: { name: string; className?
   );
 }
 
-function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => void }) {
+function NavList({ items, onNavigate, compact }: { items: NavItem[]; onNavigate?: () => void; compact?: boolean }) {
   const path = usePathname();
   const isActive = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
   return (
@@ -44,14 +46,22 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
           key={i.href}
           href={i.href}
           onClick={onNavigate}
+          title={compact ? i.label : undefined}
+          aria-label={compact ? i.label : undefined}
           className={cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition lg:py-2",
+            "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition lg:py-2",
+            compact && "justify-center px-0 lg:py-2.5",
             isActive(i.href) ? "bg-brand/10 text-brand" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900",
           )}
         >
-          <Icon name={i.icon} />
-          <span className="flex-1">{i.label}</span>
-          {!!i.badge && <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">{i.badge}</span>}
+          <Icon name={i.icon} className={compact ? "h-5 w-5" : "h-4 w-4"} />
+          {!compact && <span className="flex-1">{i.label}</span>}
+          {!!i.badge &&
+            (compact ? (
+              <span className="absolute right-2 top-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />
+            ) : (
+              <span className="rounded-full bg-amber-500 px-2 py-0.5 text-xs font-semibold text-white">{i.badge}</span>
+            ))}
         </Link>
       ))}
     </nav>
@@ -59,8 +69,8 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => v
 }
 
 /** Menu lateral fixo (computador). */
-export function SidebarNav({ items }: { items: NavItem[] }) {
-  return <NavList items={items} />;
+export function SidebarNav({ items, compact }: { items: NavItem[]; compact?: boolean }) {
+  return <NavList items={items} compact={compact} />;
 }
 
 /** Menu do celular/tablet: abre uma gaveta por cima da página, sem empurrar o cabeçalho. */
@@ -70,12 +80,16 @@ export function MobileNav({
   roleLabel,
   siteHref,
   logout,
+  companyName,
+  switchHref,
 }: {
   items: NavItem[];
   userName: string;
   roleLabel: string;
   siteHref?: string;
   logout: () => Promise<void>;
+  companyName?: string;
+  switchHref?: string;
 }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
@@ -98,7 +112,7 @@ export function MobileNav({
     <>
       <button
         type="button"
-        className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-700 hover:bg-slate-100"
+        className="relative grid h-10 w-10 place-items-center rounded-lg text-slate-800 hover:bg-black/5"
         onClick={() => setOpen(true)}
         aria-label="Abrir menu"
         aria-expanded={open}
@@ -121,7 +135,24 @@ export function MobileNav({
                 ✕
               </button>
             </div>
+            {companyName && (
+              <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3">
+                <Icon name="briefcase" className="h-5 w-5 shrink-0 text-slate-500" />
+                <div className="min-w-0 flex-1 truncate text-sm font-semibold uppercase tracking-wide text-slate-800">{companyName}</div>
+                {switchHref && (
+                  <Link href={switchHref} className="text-sm font-semibold text-brand underline" onClick={() => setOpen(false)}>
+                    Trocar
+                  </Link>
+                )}
+              </div>
+            )}
             <div className="flex-1 overflow-y-auto p-3">
+              <form action="/app/busca" className="mb-3">
+                <label className="relative block">
+                  <Icon name="search" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input name="q" type="search" placeholder="Buscar clientes, orçamentos, obras…" className="input pl-9" />
+                </label>
+              </form>
               <NavList items={items} onNavigate={() => setOpen(false)} />
               <div className="mt-4">
                 <InstallApp />

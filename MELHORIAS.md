@@ -25,6 +25,7 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
 ## Feito em 18/12/2026
+- Topo do painel no estilo portal: marca do OrçaFácil, busca geral (orçamentos, clientes e obras), empresa com CNPJ e "Trocar", ajuda e menu da pessoa; menu lateral recolhível.
 - Login único com a marca do OrçaFácil (logo e cor em Plataforma › Página de vendas › Sua marca); cada pessoa entra direto na sua empresa; quem está em mais de uma escolhe ao entrar e troca pelo menu; app do celular com a marca da plataforma.
 - Site da empresa virou opcional: cadastro pergunta "Só o sistema" ou "Sistema + site"; sem site, o menu vira "Minha marca" e o endereço público sai do ar; página de vendas apresenta o site como opcional ("Precisa de mais?" e dúvida "Preciso ter um site?").
 - Materiais com "atualizado em dd/mm" e aviso de preço antigo (mais de 30 dias) no catálogo e no orçamento; salvar ou importar a planilha marca o preço como conferido.

@@ -814,7 +814,7 @@ export function BudgetEditor({
         </Section>
       </div>
 
-      <aside className="lg:sticky lg:top-6 lg:self-start">
+      <aside className="lg:sticky lg:top-24 lg:self-start">
         <div className="card p-5">
           <h2 className="text-sm font-semibold text-slate-800">Resumo</h2>
           <dl className="mt-4 space-y-2 text-sm">

@@ -1,13 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import Link from "next/link";
-import { InstallApp } from "@/components/install-app";
 import { pwaBrand } from "@/server/pwa";
 import { requireCompany } from "@/server/auth";
 import { getSettings } from "@/server/settings";
 import { getStats } from "@/server/budgets";
 import { themeCssVars } from "@/lib/site-schema";
 import { ROLE_LABEL } from "@/lib/budget-status";
-import { MobileNav, SidebarNav, type NavItem } from "@/components/app-nav";
+import { Icon, MobileNav, type NavItem } from "@/components/app-nav";
+import { CollapsibleSidebar, UserMenu } from "@/components/app-shell";
+import { formatDocument } from "@/lib/br";
 import { collaboratorPerms } from "@/server/permissions";
 import { companyPlan } from "@/server/plan";
 import { RefreshOnFocus } from "@/components/refresh-on-focus";
@@ -58,61 +59,96 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" });
   const supportUnread = await unreadForCompany(ctx.companyId);
   const [companies, platform] = await Promise.all([userCompanies(ctx.userId), getPlatformBrand()]);
-  if (companies.length > 1) items.push({ href: "/escolher-empresa", label: "Trocar de empresa", icon: "swap" });
   items.push({ href: "/app/suporte", label: "Suporte", icon: "help", badge: supportUnread });
-  items.push({ href: "/app/perfil", label: "Minha conta", icon: "user" });
-  if (ctx.user.isPlatformAdmin) items.push({ href: "/plataforma", label: "Plataforma", icon: "shield" });
+
+  // No celular o menu também leva à conta e à plataforma (no computador, ficam no menu da pessoa, no topo).
+  const mobileItems: NavItem[] = [...items, { href: "/app/perfil", label: "Minha conta", icon: "user" }];
+  if (ctx.user.isPlatformAdmin) mobileItems.push({ href: "/plataforma", label: "Plataforma", icon: "shield" });
+  const userLinks = [
+    { href: "/app/perfil", label: "Minha conta" },
+    ...(plan.siteEnabled ? [{ href: `/${ctx.companySlug}`, label: "Ver site da empresa", external: true }] : []),
+    ...(ctx.user.isPlatformAdmin ? [{ href: "/plataforma", label: "Plataforma (dono do OrçaFácil)" }] : []),
+  ];
+  const switchHref = companies.length > 1 ? "/escolher-empresa" : undefined;
+  const doc = formatDocument(settings.business.document);
+  // Topo no estilo "portal": faixa escura fina + barra clara na cor da marca do OrçaFácil.
+  const barBg = `color-mix(in srgb, ${platform.color} 32%, #ffffff)`;
+  const stripBg = `color-mix(in srgb, ${platform.color} 55%, #0f172a)`;
 
   return (
-    <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen lg:flex">
+    <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen bg-slate-50">
       <RefreshOnFocus />
-      <aside className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
-        <div className="flex h-14 items-center justify-between gap-2 px-4 lg:h-auto lg:py-4">
-          <Link href="/app" className="flex min-w-0 items-center gap-2">
-            {settings.logoAssetId ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/assets/${settings.logoAssetId}`} alt={ctx.companyName} className="h-9 max-w-[200px] object-contain" />
-            ) : (
-              <>
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand text-sm font-bold text-brand-contrast">{ctx.companyName.charAt(0).toUpperCase()}</span>
-                <span className="truncate text-sm font-semibold">{ctx.companyName}</span>
-              </>
-            )}
-          </Link>
+      <header className="no-print sticky top-0 z-40 shadow-sm">
+        <div className="h-1.5" style={{ background: stripBg }} />
+        <div className="flex h-16 items-center gap-2 px-3 sm:gap-4 sm:px-5" style={{ background: barBg }}>
           <div className="lg:hidden">
-            <MobileNav items={items} userName={ctx.user.name} roleLabel={ROLE_LABEL[ctx.role]} siteHref={plan.siteEnabled ? `/${ctx.companySlug}` : undefined} logout={logoutAction} />
+            <MobileNav
+              items={mobileItems}
+              userName={ctx.user.name}
+              roleLabel={ROLE_LABEL[ctx.role]}
+              siteHref={plan.siteEnabled ? `/${ctx.companySlug}` : undefined}
+              logout={logoutAction}
+              companyName={ctx.companyName}
+              switchHref={switchHref}
+            />
+          </div>
+          <Link href="/app" className="shrink-0" aria-label={`${platform.name} — início`}>
+            <PlatformMark brand={platform} />
+          </Link>
+          <form action="/app/busca" role="search" className="ml-2 hidden max-w-md flex-1 md:block lg:ml-8">
+            <label className="relative block">
+              <span className="sr-only">Buscar</span>
+              <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-600" />
+              <input
+                name="q"
+                type="search"
+                placeholder="Busque por clientes, orçamentos, obras…"
+                className="h-10 w-full rounded-xl border border-white bg-white pl-10 pr-3 text-sm text-slate-800 shadow-sm outline-none placeholder:text-slate-400 focus:border-slate-300 focus:ring-2 focus:ring-white/60"
+              />
+            </label>
+          </form>
+          <div className="ml-auto flex items-center gap-1 sm:gap-2">
+            <div className="hidden items-center gap-3 rounded-xl bg-white/80 px-3 py-1.5 shadow-sm sm:flex">
+              <Icon name="briefcase" className="h-5 w-5 shrink-0 text-slate-700" />
+              <div className="min-w-0 max-w-[150px] lg:max-w-[210px]">
+                <div className="truncate text-xs font-bold uppercase tracking-wide text-slate-900" title={ctx.companyName}>
+                  {ctx.companyName}
+                </div>
+                <div className="truncate text-[11px] text-slate-600">{doc || ROLE_LABEL[ctx.role]}</div>
+              </div>
+              {switchHref && (
+                <>
+                  <span className="h-6 w-px bg-slate-300" />
+                  <Link href={switchHref} className="text-xs font-bold text-slate-900 underline underline-offset-2 hover:text-brand">
+                    Trocar
+                  </Link>
+                </>
+              )}
+            </div>
+            <Link href="/app/suporte" className="relative grid h-10 w-10 place-items-center rounded-full text-slate-800 hover:bg-black/5" aria-label="Ajuda e suporte" title="Ajuda e suporte">
+              <Icon name="help" className="h-6 w-6" />
+              {supportUnread > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
+            </Link>
+            <UserMenu name={ctx.user.name} email={ctx.user.email} roleLabel={`${ROLE_LABEL[ctx.role]} · ${ctx.companyName}`} links={userLinks} logout={logoutAction} />
           </div>
         </div>
-        <div className="hidden flex-1 overflow-y-auto px-3 lg:block">
-          <SidebarNav items={items} />
-        </div>
-        <div className="hidden px-3 pb-3 lg:block">
-          <InstallApp />
-        </div>
-        <div className="hidden border-t border-slate-100 p-4 lg:block">
-          <div className="truncate text-sm font-medium">{ctx.user.name}</div>
-          <div className="text-xs text-slate-500">{ROLE_LABEL[ctx.role]}</div>
-          <div className="mt-3 flex items-center gap-2">
-            {plan.siteEnabled ? (
-              <Link href={`/${ctx.companySlug}`} target="_blank" className="btn-secondary btn-sm flex-1">
-                Ver site
-              </Link>
-            ) : (
-              <span className="flex-1" />
-            )}
-            <form action={logoutAction}>
-              <button className="btn-ghost btn-sm">Sair</button>
-            </form>
-          </div>
-          <a href="/" target="_blank" rel="noopener" className="mt-4 flex items-center gap-1.5 text-[11px] text-slate-400 hover:text-slate-600" title={platform.name}>
-            <span>Feito com</span>
-            <PlatformMark brand={platform} size="sm" />
-          </a>
-        </div>
-      </aside>
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
+      </header>
+      <div className="lg:flex">
+        <CollapsibleSidebar
+          items={items}
+          header={
+            settings.logoAssetId ? (
+              <div className="border-b border-slate-100 px-5 py-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={`/api/assets/${settings.logoAssetId}`} alt={ctx.companyName} className="h-9 max-w-[190px] object-contain" />
+              </div>
+            ) : undefined
+          }
+        />
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+          <div className="mx-auto max-w-6xl">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }
