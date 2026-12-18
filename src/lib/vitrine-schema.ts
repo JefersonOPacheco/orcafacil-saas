@@ -1,0 +1,122 @@
+import { z } from "zod";
+
+const t = (max: number, def = "") => z.string().trim().max(max).default(def);
+const list = <T extends z.ZodTypeAny>(item: T, max: number, def: z.infer<T>[] = []) => z.array(item).max(max).default(def);
+const httpsUrl = z
+  .string()
+  .trim()
+  .max(200)
+  .transform((s) => (s && !/^https?:\/\//i.test(s) ? `https://${s}` : s))
+  .refine((s) => s === "" || /^https:\/\/[^\s<>"']+$/i.test(s), "Use um link começando com https://")
+  .default("");
+
+export const vitrineSchema = z.object({
+  brand: z
+    .object({
+      name: t(40, "OrçaFácil"),
+      tagline: t(80, "Orçamentos, propostas e obras em um só lugar"),
+    })
+    .default({}),
+  contact: z
+    .object({
+      whatsapp: t(30),
+      whatsappMessage: t(200, "Olá! Quero conhecer o OrçaFácil para a minha empresa."),
+      email: z.union([z.literal(""), z.string().trim().email().max(120)]).default(""),
+      instagram: httpsUrl,
+    })
+    .default({}),
+  hero: z
+    .object({
+      badge: t(60, "Para empresas de reforma, drywall e construção"),
+      title: t(120, "Orçamentos que fecham negócio."),
+      subtitle: t(300, "Site da sua empresa, orçamento com cálculo de materiais pela metragem, proposta com assinatura pelo celular e acompanhamento da obra. Tudo em um só lugar."),
+      ctaPrimary: t(40, "Quero conhecer"),
+      ctaSecondary: t(40, "Ver site de exemplo"),
+    })
+    .default({}),
+  demoSlug: t(40, "demo"),
+  pains: list(z.object({ title: t(60), text: t(200) }), 6, [
+    { title: "Orçamento no papel ou na planilha", text: "Demora para montar, cada um faz de um jeito e o cálculo de material sempre sai diferente." },
+    { title: "Proposta que some no WhatsApp", text: "O cliente recebe um PDF solto, não responde e você nem sabe se ele abriu." },
+    { title: "Sem controle da equipe", text: "Desconto sem aprovação, preço desatualizado e ninguém sabe quem está vendendo mais." },
+  ]),
+  plans: z
+    .object({
+      show: z.boolean().default(true),
+      title: t(80, "Planos"),
+      subtitle: t(200, "Comece pequeno e cresça. Sem fidelidade, sem taxa de instalação."),
+      note: t(200, "Valores mensais por empresa. Treinamento e ajuda para configurar inclusos."),
+      items: list(
+        z.object({
+          name: t(40),
+          price: t(30),
+          period: t(20, "/mês"),
+          description: t(160),
+          features: list(t(80), 10),
+          highlight: z.boolean().default(false),
+          cta: t(40, "Quero este"),
+        }),
+        4,
+        [
+          {
+            name: "Essencial",
+            price: "",
+            period: "/mês",
+            description: "Para quem trabalha sozinho ou com equipe pequena.",
+            features: ["Site próprio da empresa", "Orçamentos ilimitados", "Proposta com assinatura online", "Até 3 usuários"],
+            highlight: false,
+            cta: "Quero este",
+          },
+          {
+            name: "Profissional",
+            price: "",
+            period: "/mês",
+            description: "Para empresas com equipe de vendas e obras.",
+            features: ["Tudo do Essencial", "Aprovação por gestor", "Obras com etapas", "Painel de desempenho", "Até 10 usuários"],
+            highlight: true,
+            cta: "Quero este",
+          },
+          {
+            name: "Empresa",
+            price: "",
+            period: "/mês",
+            description: "Para operações maiores e várias equipes.",
+            features: ["Tudo do Profissional", "Usuários ilimitados", "Domínio próprio (www.suaempresa.com.br)", "Ajuda para importar materiais"],
+            highlight: false,
+            cta: "Falar com a gente",
+          },
+        ],
+      ),
+    })
+    .default({}),
+  faq: list(z.object({ q: t(160), a: t(600) }), 12, [
+    { q: "Preciso instalar alguma coisa?", a: "Não. Funciona no navegador do computador e do celular, e pode ser instalado na tela inicial do celular como um aplicativo." },
+    { q: "Meu cliente precisa criar conta para assinar?", a: "Não. Ele recebe um link pelo WhatsApp ou e-mail, vê a proposta com a sua marca e assina com o dedo, na hora." },
+    { q: "Consigo usar os meus preços e materiais?", a: "Sim. Você cadastra seus serviços, preços por m² e materiais, ou importa tudo de uma planilha do Excel." },
+    { q: "Funciona para outros serviços além de drywall?", a: "Sim. Pintura, gesso, pisos, forros, marcenaria: qualquer serviço cobrado por m², metro ou unidade." },
+    { q: "Meus dados ficam seguros?", a: "Sim. Os dados de cada empresa ficam separados, as senhas são criptografadas e tudo que é feito no sistema fica registrado." },
+    { q: "Tem fidelidade?", a: "Não. Você pode cancelar quando quiser." },
+  ]),
+  finalCta: z
+    .object({
+      title: t(100, "Pronto para mandar orçamentos que impressionam?"),
+      subtitle: t(240, "Deixe seu contato. A gente mostra o sistema funcionando com os seus serviços e deixa sua empresa configurada."),
+      button: t(40, "Quero conhecer"),
+      success: t(200, "Recebemos seu contato! Vamos chamar você no WhatsApp em breve."),
+    })
+    .default({}),
+  seo: z.object({ title: t(80), description: t(200) }).default({}),
+});
+
+export type Vitrine = z.infer<typeof vitrineSchema>;
+
+export function parseVitrine(v: unknown): Vitrine {
+  const parsed = vitrineSchema.safeParse(v && typeof v === "object" ? v : {});
+  return parsed.success ? parsed.data : vitrineSchema.parse({});
+}
+
+export function waLink(phone: string, text?: string) {
+  const d = phone.replace(/\D/g, "");
+  if (d.length < 10) return "";
+  return `https://wa.me/${d.length <= 11 ? "55" + d : d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}

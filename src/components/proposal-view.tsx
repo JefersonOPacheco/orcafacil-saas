@@ -21,22 +21,22 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
 
   return (
     <article className="print-card card overflow-hidden bg-white text-slate-800" style={{ ["--tw-ring-color" as string]: "transparent" }}>
-      <header className="flex flex-wrap items-start justify-between gap-6 border-b-4 border-brand px-8 py-6">
-        <div className="flex items-center gap-4">
+      <header className="flex flex-col gap-6 border-b-4 border-brand px-5 py-6 sm:flex-row sm:items-start sm:justify-between sm:px-8">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
           {settings.logoAssetId ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={`/api/assets/${settings.logoAssetId}`} alt={companyName} className="h-14 max-w-[200px] object-contain" />
           ) : (
             <div className="grid h-14 w-14 place-items-center rounded-xl bg-brand text-2xl font-bold text-brand-contrast">{companyName.charAt(0)}</div>
           )}
-          <div className="text-sm">
+          <div className="min-w-0 break-words text-sm">
             <div className="text-base font-bold text-slate-900">{business.legalName || companyName}</div>
             {business.document && <div className="text-slate-500">CNPJ/CPF {business.document}</div>}
             <div className="text-slate-500">{[contact.phone || contact.whatsapp, contact.email].filter(Boolean).join(" · ")}</div>
             {contact.address && <div className="text-slate-500">{contact.address}</div>}
           </div>
         </div>
-        <div className="text-sm sm:text-right">
+        <div className="shrink-0 text-sm sm:text-right">
           <div className="text-xs font-semibold uppercase tracking-widest text-brand">Proposta comercial</div>
           <div className="text-2xl font-bold text-slate-900">Nº {budget.number}</div>
           <div className="text-slate-500">Emitida em {formatDate(issued)}</div>
@@ -44,7 +44,7 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
         </div>
       </header>
 
-      <div className="grid gap-6 px-8 py-6 sm:grid-cols-2">
+      <div className="grid gap-6 px-5 py-6 sm:grid-cols-2 sm:px-8">
         <div>
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Cliente</div>
           <div className="mt-1 font-semibold text-slate-900">{budget.client?.name}</div>
@@ -57,7 +57,7 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
         </div>
       </div>
 
-      <div className="px-8">
+      <div className="px-5 sm:px-8">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b-2 border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
@@ -138,7 +138,7 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
         </div>
       </div>
 
-      <div className="space-y-4 px-8 py-6 text-sm">
+      <div className="space-y-4 px-5 py-6 text-sm sm:px-8">
         {budget.notes && (
           <div>
             <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Observações</div>
@@ -159,7 +159,7 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
         )}
       </div>
 
-      <footer className="grid gap-8 border-t border-slate-100 px-8 py-6 sm:grid-cols-2">
+      <footer className="grid gap-8 border-t border-slate-100 px-5 py-6 sm:grid-cols-2 sm:px-8">
         <div className="text-sm">
           <div className="flex h-20 items-end border-b border-slate-300 pb-2 font-semibold text-slate-700">{budget.sentByName ?? ""}</div>
           <div className="mt-1 text-slate-500">{business.legalName || companyName}</div>

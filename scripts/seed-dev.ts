@@ -17,7 +17,7 @@ async function user(email: string, name: string, password: string, extra: Partia
 }
 
 async function main() {
-  await db.execute(sql`truncate users, companies, rate_limits restart identity cascade`);
+  await db.execute(sql`truncate users, companies, rate_limits, platform_leads, platform_settings restart identity cascade`);
   const admin = await user("dono@plataforma.test", "Dono da Plataforma", "Plataforma123", { isPlatformAdmin: true });
   const { companyId } = await createCompany({ userId: admin }, { name: "Drywall Prime", slug: "drywall-prime", ownerName: "Ana Souza", ownerEmail: "admin@prime.test", template: "drywall" });
   await db.update(schema.users).set({ passwordHash: await hashPassword("Admin12345"), mustChangePassword: false }).where(eq(schema.users.email, "admin@prime.test"));

@@ -58,11 +58,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <Link href="/app" className="flex min-w-0 items-center gap-2">
             {settings.logoAssetId ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={`/api/assets/${settings.logoAssetId}`} alt="" className="h-8 max-w-[140px] object-contain" />
+              <img src={`/api/assets/${settings.logoAssetId}`} alt={ctx.companyName} className="h-9 max-w-[200px] object-contain" />
             ) : (
-              <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand text-sm font-bold text-brand-contrast">{ctx.companyName.charAt(0).toUpperCase()}</span>
+              <>
+                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-brand text-sm font-bold text-brand-contrast">{ctx.companyName.charAt(0).toUpperCase()}</span>
+                <span className="truncate text-sm font-semibold">{ctx.companyName}</span>
+              </>
             )}
-            <span className="truncate text-sm font-semibold">{ctx.companyName}</span>
           </Link>
           <div className="lg:hidden">
             <MobileNav items={items} userName={ctx.user.name} roleLabel={ROLE_LABEL[ctx.role]} siteHref={`/${ctx.companySlug}`} logout={logoutAction} />

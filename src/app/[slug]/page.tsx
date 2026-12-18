@@ -109,7 +109,7 @@ export default async function CompanySite({ params }: Props) {
           </>
         )}
         {!settings.heroAssetId && <div className="absolute inset-0 bg-gradient-to-br from-brand via-brand to-brand-dark" />}
-        <div className={`relative mx-auto max-w-6xl px-4 py-20 sm:px-6 sm:py-28 ${settings.heroAssetId ? "text-white" : ""}`}>
+        <div className={`relative mx-auto grid max-w-6xl items-center gap-12 px-4 py-20 sm:px-6 sm:py-28 lg:grid-cols-[1fr_380px] ${settings.heroAssetId ? "text-white" : ""}`}>
           <div className="max-w-2xl">
             {c.hero.badge && <span className="site-btn inline-block bg-accent px-3 py-1 text-xs font-semibold uppercase tracking-wide text-accent-contrast">{c.hero.badge}</span>}
             <h1 className="mt-5 font-heading text-4xl font-bold leading-tight sm:text-5xl">{c.hero.title}</h1>
@@ -137,6 +137,30 @@ export default async function CompanySite({ params }: Props) {
               </ul>
             )}
           </div>
+          {!settings.heroAssetId && c.services.show && services.length > 0 && (
+            <div className="site-rounded hidden bg-white p-6 text-slate-800 shadow-2xl lg:block">
+              <div className="text-xs font-semibold uppercase tracking-wide text-brand">Nossos serviços</div>
+              <ul className="mt-4 divide-y divide-slate-100">
+                {services.slice(0, 4).map((s) => (
+                  <li key={s.id} className="flex items-center justify-between gap-4 py-3">
+                    <span className="font-medium">{s.name}</span>
+                    {c.services.showPrices && (
+                      <span className="whitespace-nowrap text-sm font-semibold text-brand">
+                        {formatMoney(s.priceCents).replace(",00", "")}
+                        <span className="font-normal text-slate-500">/{unitShort(s.unit)}</span>
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {c.quote.show && (
+                <a href="#orcamento" className="site-btn mt-4 block bg-brand px-4 py-3 text-center font-semibold text-brand-contrast hover:bg-brand-dark">
+                  {c.hero.ctaPrimary || "Pedir orçamento"}
+                </a>
+              )}
+              {c.contact.whatsapp && <p className="mt-3 text-center text-xs text-slate-500">ou chame no WhatsApp {c.contact.whatsapp}</p>}
+            </div>
+          )}
         </div>
       </section>
 

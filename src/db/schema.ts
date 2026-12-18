@@ -503,3 +503,34 @@ export const auditLogs = pgTable(
   },
   (t) => [index("audit_company_idx").on(t.companyId, t.createdAt)],
 );
+
+/* ------------------------------------------------------------------ */
+/* Vitrine da plataforma (página de vendas) e interessados             */
+/* ------------------------------------------------------------------ */
+
+/** Configuração única da página de vendas (id sempre 1). */
+export const platformSettings = pgTable("platform_settings", {
+  id: integer("id").primaryKey().default(1),
+  data: jsonb("data").notNull().default({}),
+  updatedAt: updatedAt(),
+});
+
+export const platformLeads = pgTable(
+  "platform_leads",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    company: text("company").notNull().default(""),
+    phone: text("phone").notNull(),
+    email: text("email").notNull().default(""),
+    city: text("city").notNull().default(""),
+    teamSize: text("team_size").notNull().default(""),
+    message: text("message").notNull().default(""),
+    /** NEW, CONTACTED, CLIENT, LOST */
+    status: text("status").notNull().default("NEW"),
+    notes: text("notes").notNull().default(""),
+    ip: text("ip"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("platform_leads_created_idx").on(t.createdAt)],
+);
