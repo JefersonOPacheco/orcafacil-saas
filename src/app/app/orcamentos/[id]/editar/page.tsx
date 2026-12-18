@@ -24,8 +24,9 @@ export default async function EditBudgetPage({ params }: { params: Promise<{ id:
         initial={{
           id: b.id,
           client: b.client ? { id: b.client.id, name: b.client.name, phone: b.client.phone, email: b.client.email } : null,
-          serviceId: b.serviceId,
-          quantity: b.unknownQuantity ? undefined : b.quantity,
+          services: b.services
+            .filter((l): l is typeof l & { serviceId: string } => !!l.serviceId)
+            .map((l) => ({ serviceId: l.serviceId, quantity: b.unknownQuantity ? undefined : l.quantity })),
           items: b.items.map((i) => ({ ...i, unitPriceCents: i.costCents ?? i.unitPriceCents })),
           extraCents: b.extraCents,
           extraLabel: b.extraLabel,

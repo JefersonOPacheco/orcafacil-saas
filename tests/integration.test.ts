@@ -758,3 +758,35 @@ describe("excluir obra", () => {
     expect(hist.some((h) => h.action === "project.delete")).toBe(true);
   });
 });
+
+describe("vários serviços no mesmo orçamento", () => {
+  it("soma os serviços, mostra cada um na proposta e junta as etapas na obra", async () => {
+    const services = await listServices(A.owner.companyId);
+    const parede = services.find((s) => s.name.startsWith("Parede"))!;
+    const forro = services.find((s) => s.name.toLowerCase().includes("forro"))!;
+    expect(forro).toBeTruthy();
+    const { id } = await saveBudget(A.manager, { ...SCHED,
+      newClient: { name: "Cliente Dois Serviços", email: "dois@teste.com" },
+      services: [{ serviceId: parede.id, quantity: 18 }, { serviceId: forro.id, quantity: 12 }],
+      items: [],
+    });
+    const bud = (await getBudget(A.manager, id))!;
+    expect(bud.services.map((s) => s.name)).toEqual([parede.name, forro.name]);
+    expect(bud.serviceCount).toBe(2);
+    expect(bud.serviceName).toBe(`${parede.name} + ${forro.name}`);
+    expect(bud.serviceCents).toBe(Math.round(18 * parede.priceCents) + Math.round(12 * forro.priceCents));
+    expect(bud.totalCents).toBe(bud.serviceCents);
+
+    // quantidade zerada em qualquer linha não passa
+    await expect(saveBudget(A.manager, { ...SCHED, id, clientId: bud.clientId, services: [{ serviceId: parede.id, quantity: 18 }, { serviceId: forro.id, quantity: 0 }] })).rejects.toThrow(/quantidade/);
+
+    const { token } = await sendBudget(A.manager, id);
+    await signBudget(token, { name: "Cliente Dois Serviços", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const done = (await getBudget(A.manager, id))!;
+    const project = (await getProject(A.manager, done.projectId!))!;
+    const names = project.stages.map((s) => s.name.toLowerCase());
+    // etapas com o mesmo nome aparecem uma vez só
+    expect(new Set(names).size).toBe(names.length);
+    expect(names.filter((n) => n === "medição").length).toBe(1);
+  });
+});

@@ -387,6 +387,8 @@ export const budgets = pgTable(
     quantity: numeric("quantity", { precision: 12, scale: 2 }).notNull().default("0"),
     unknownQuantity: boolean("unknown_quantity").notNull().default(false),
     serviceCents: integer("service_cents").notNull().default(0),
+    /** Quantos serviços o orçamento tem (a lista fica em budget_services; os campos acima resumem o primeiro). */
+    serviceCount: integer("service_count").notNull().default(1),
     materialsCents: integer("materials_cents").notNull().default(0),
     /** INCLUDED: a empresa fornece o material (entra no total). CLIENT: o cliente compra; a lista vai à parte, fora do total. */
     materialsMode: text("materials_mode").$type<"INCLUDED" | "CLIENT">().notNull().default("INCLUDED"),
@@ -441,6 +443,26 @@ export const budgets = pgTable(
     index("budgets_company_status_idx").on(t.companyId, t.status),
     index("budgets_company_created_idx").on(t.companyId, t.createdAt),
   ],
+);
+
+/** Serviços do orçamento (ex.: parede + forro + sanca), cada um com a sua quantidade. */
+export const budgetServices = pgTable(
+  "budget_services",
+  {
+    id: id(),
+    companyId: companyRef(),
+    budgetId: uuid("budget_id")
+      .notNull()
+      .references(() => budgets.id, { onDelete: "cascade" }),
+    serviceId: uuid("service_id").references(() => services.id, { onDelete: "set null" }),
+    name: text("name").notNull(),
+    unit: text("unit").notNull().default("m2"),
+    unitPriceCents: integer("unit_price_cents").notNull().default(0),
+    quantity: numeric("quantity", { precision: 12, scale: 2 }).notNull().default("0"),
+    totalCents: integer("total_cents").notNull().default(0),
+    sortOrder: integer("sort_order").notNull().default(0),
+  },
+  (t) => [index("budget_services_budget_idx").on(t.budgetId)],
 );
 
 export const budgetItems = pgTable(

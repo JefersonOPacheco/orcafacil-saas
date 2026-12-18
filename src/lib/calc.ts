@@ -29,9 +29,14 @@ export type LineItem = {
   unitPriceCents: number;
 };
 
+export type ServiceLine = { unitPriceCents: number; quantity: number };
+
 export type BudgetInput = {
-  unitPriceCents: number;
-  quantity: number;
+  /** Um serviço só (forma antiga). Ignorado quando `services` vem preenchido. */
+  unitPriceCents?: number;
+  quantity?: number;
+  /** Vários serviços no mesmo orçamento (ex.: parede + forro). */
+  services?: ServiceLine[];
   items: LineItem[];
   extraCents: number;
   discountPercent: number;
@@ -45,6 +50,7 @@ export type BudgetInput = {
 
 export type BudgetTotals = {
   serviceCents: number;
+  services: (ServiceLine & { totalCents: number })[];
   materialsCents: number;
   /** Custo dos materiais (sem a margem). */
   materialsCostCents: number;
@@ -92,8 +98,13 @@ export function lineTotal(quantity: number, unitPriceCents: number): number {
 }
 
 export function calculateBudget(input: BudgetInput): BudgetTotals {
-  const quantity = Math.max(0, round2(input.quantity || 0));
-  const serviceCents = Math.round(quantity * Math.max(0, Math.round(input.unitPriceCents || 0)));
+  const lines = input.services ?? [{ unitPriceCents: input.unitPriceCents ?? 0, quantity: input.quantity ?? 0 }];
+  const services = lines.map((l) => {
+    const quantity = Math.max(0, round2(l.quantity || 0));
+    const unitPriceCents = Math.max(0, Math.round(l.unitPriceCents || 0));
+    return { quantity, unitPriceCents, totalCents: Math.round(quantity * unitPriceCents) };
+  });
+  const serviceCents = services.reduce((s, l) => s + l.totalCents, 0);
   const included = input.materialsIncluded !== false;
   // Com o cliente comprando, não há margem: a lista é só referência.
   const markup = included ? Math.min(500, Math.max(0, input.materialsMarkupPercent || 0)) : 0;
@@ -112,6 +123,7 @@ export function calculateBudget(input: BudgetInput): BudgetTotals {
   const discountCents = Math.round((subtotalCents * discountPercent) / 100);
   return {
     serviceCents,
+    services,
     materialsCents,
     materialsCostCents,
     freightCents,

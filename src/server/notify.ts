@@ -81,7 +81,7 @@ async function deliver(to: { email: string }[], subject: string, brand: Awaited<
 const budgetUrl = async (id: string) => `${await appUrl()}/app/orcamentos/${id}`;
 const summaryRows = (b: NonNullable<Awaited<ReturnType<typeof budgetInfo>>>): [string, string][] => {
   const rows: [string, string][] = [["Cliente", b.clientName]];
-  if (b.b.serviceName) rows.push(["Serviço", b.b.serviceName + (Number(b.b.quantity) > 0 ? ` · ${formatNumber(Number(b.b.quantity))} ${unitShort(b.b.serviceUnit)}` : "")]);
+  if (b.b.serviceName) rows.push(["Serviço", b.b.serviceName + (Number(b.b.quantity) > 0 && b.b.serviceCount === 1 ? ` · ${formatNumber(Number(b.b.quantity))} ${unitShort(b.b.serviceUnit)}` : "")]);
   if (b.b.totalCents) rows.push(["Total", formatMoney(b.b.totalCents)]);
   return rows;
 };

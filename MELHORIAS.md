@@ -21,6 +21,7 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
 ## Feito em 18/12/2026
+- Vários serviços no mesmo orçamento (ex.: parede + forro), cada um com a sua metragem e os seus kits; proposta mostra uma linha por serviço; a obra junta as etapas.
 - CPF/CNPJ, telefone e CEP formatados ao digitar, validados ao salvar e exibidos formatados (dados antigos convertidos).
 - Proposta com "O cliente compra o material": lista de compra separada, fora do total, com copiar e enviar pelo WhatsApp.
 - Link de acompanhamento da obra com etapas e fotos; expira X dias depois de concluída (configurável); fotos guardadas.

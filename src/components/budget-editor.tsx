@@ -16,14 +16,15 @@ type Service = { id: string; name: string; unit: string; priceCents: number; act
 type Material = { id: string; sku: string; name: string; category: string; packageLabel: string; priceCents: number; active: boolean };
 type Kit = { id: string; name: string; description: string; serviceId: string | null; rules: KitRule[] };
 type Address = { zip?: string; street?: string; number?: string; complement?: string; district?: string; city?: string; state?: string };
+/** fromKit = "<linha do serviço>:<kit>", para recalcular quando a metragem daquela linha muda. */
 type Item = { key: string; materialId: string | null; name: string; unitLabel: string; quantity: string; unitPrice: string; fromKit?: string };
+type SvcLine = { key: string; serviceId: string; quantity: string };
 type ClientRef = { id: string; name: string; phone: string; email: string; address?: Address };
 
 export type EditorInitial = {
   id?: string;
   client?: ClientRef | null;
-  serviceId?: string | null;
-  quantity?: number;
+  services?: { serviceId: string; quantity?: number }[];
   items?: { materialId: string | null; name: string; unitLabel: string; quantity: number; unitPriceCents: number }[];
   extraCents?: number;
   extraLabel?: string;
@@ -94,11 +95,21 @@ export function BudgetEditor({
   const [newClient, setNewClient] = useState({ name: "", phone: "", email: "", document: "" });
   const [address, setAddress] = useState<Address>(initial.address ?? {});
 
-  // Serviço
-  const [serviceId, setServiceId] = useState(initial.serviceId ?? "");
-  const [quantity, setQuantity] = useState(initial.quantity ? String(initial.quantity).replace(".", ",") : "");
-  const service = services.find((s) => s.id === serviceId);
-  const qty = parseDecimal(quantity);
+  // Serviços (um orçamento pode ter vários: parede + forro + sanca…)
+  const [lines, setLines] = useState<SvcLine[]>(() => {
+    const init = (initial.services ?? []).map((l) => ({ key: key(), serviceId: l.serviceId, quantity: l.quantity ? String(l.quantity).replace(".", ",") : "" }));
+    return init.length ? init : [{ key: key(), serviceId: "", quantity: "" }];
+  });
+  const lineInfo = lines.map((l) => ({ ...l, service: services.find((s) => s.id === l.serviceId), qty: parseDecimal(l.quantity) }));
+  const firstLine = lineInfo[0];
+  const sameUnit = lineInfo.every((l) => l.service && l.service.unit === firstLine.service?.unit);
+  const totalQty = sameUnit ? lineInfo.reduce((s, l) => s + l.qty, 0) : 0;
+  const updateLine = (k: string, patch: Partial<SvcLine>) => setLines((p) => p.map((l) => (l.key === k ? { ...l, ...patch } : l)));
+  function removeLine(k: string) {
+    setLines((p) => (p.length > 1 ? p.filter((l) => l.key !== k) : p));
+    // Materiais que vieram do kit desse serviço saem junto.
+    setItems((p) => p.filter((i) => !i.fromKit?.startsWith(`${k}:`)));
+  }
 
   // Itens
   const [items, setItems] = useState<Item[]>(
@@ -111,7 +122,8 @@ export function BudgetEditor({
       unitPrice: centsToInput(i.unitPriceCents),
     })),
   );
-  const [kitQty, setKitQty] = useState<number | null>(null);
+  /** Metragem de cada linha quando o kit foi aplicado (para avisar se mudou). */
+  const [kitQty, setKitQty] = useState<Record<string, number>>({});
   const [extra, setExtra] = useState(initial.extraCents ? centsToInput(initial.extraCents) : "");
   const [extraLabel, setExtraLabel] = useState(initial.extraLabel ?? "Custos adicionais");
   const [discount, setDiscount] = useState(initial.discountPercent ? String(initial.discountPercent).replace(".", ",") : "");
@@ -195,8 +207,7 @@ export function BudgetEditor({
   const totals = useMemo(
     () =>
       calculateBudget({
-        unitPriceCents: service?.priceCents ?? 0,
-        quantity: qty,
+        services: lineInfo.map((l) => ({ unitPriceCents: l.service?.priceCents ?? 0, quantity: l.qty })),
         items: items.map((i) => ({ name: i.name, unitLabel: i.unitLabel, quantity: parseDecimal(i.quantity), unitPriceCents: parseMoneyToCents(i.unitPrice) })),
         extraCents: parseMoneyToCents(extra),
         discountPercent: parseDecimal(discount),
@@ -204,50 +215,53 @@ export function BudgetEditor({
         materialsMarkupPercent: parseDecimal(markup),
         freightCents: parseMoneyToCents(freight),
       }),
-    [service, qty, items, extra, discount, materialsMode, markup, freight],
+    [lines, services, items, extra, discount, materialsMode, markup, freight],
   );
 
-  const serviceKits = kits.filter((k) => !k.serviceId || k.serviceId === serviceId);
-  const kitItemsStale = kitQty !== null && qty > 0 && kitQty !== qty && items.some((i) => i.fromKit);
+  const kitsFor = (serviceId: string) => kits.filter((k) => !k.serviceId || k.serviceId === serviceId);
+  const staleLines = lineInfo.filter((l) => kitQty[l.key] !== undefined && l.qty > 0 && kitQty[l.key] !== l.qty && items.some((i) => i.fromKit?.startsWith(`${l.key}:`)));
 
-  function applyKit(kit: Kit) {
-    if (!(qty > 0)) {
+  /** Soma os materiais de um kit na lista (o mesmo material de outro serviço é somado na mesma linha). */
+  function mergeKit(list: Item[], lineKey: string, kit: Kit, q: number) {
+    for (const e of expandKit(q, kit.rules)) {
+      const existing = list.find((i) => i.materialId === e.materialId);
+      if (existing) {
+        existing.quantity = String(parseDecimal(existing.quantity) + e.quantity).replace(".", ",");
+      } else {
+        list.push({ key: key(), materialId: e.materialId ?? null, name: e.name, unitLabel: e.unitLabel, quantity: String(e.quantity), unitPrice: centsToInput(e.unitPriceCents), fromKit: `${lineKey}:${kit.id}` });
+      }
+    }
+  }
+
+  function applyKit(lineKey: string, kit: Kit) {
+    const line = lineInfo.find((l) => l.key === lineKey);
+    if (!line || !(line.qty > 0)) {
       setError("Informe a quantidade do serviço antes de aplicar um kit.");
       return;
     }
     setError(null);
-    const expanded = expandKit(qty, kit.rules);
     setItems((prev) => {
       const next = prev.map((i) => ({ ...i }));
-      for (const e of expanded) {
-        const existing = next.find((i) => i.materialId === e.materialId);
-        if (existing) {
-          existing.quantity = String(parseDecimal(existing.quantity) + e.quantity).replace(".", ",");
-        } else {
-          next.push({ key: key(), materialId: e.materialId ?? null, name: e.name, unitLabel: e.unitLabel, quantity: String(e.quantity), unitPrice: centsToInput(e.unitPriceCents), fromKit: kit.id });
-        }
-      }
+      mergeKit(next, lineKey, kit, line.qty);
       return next;
     });
-    setKitQty(qty);
+    setKitQty((p) => ({ ...p, [lineKey]: line.qty }));
   }
 
+  /** Refaz todos os materiais de kits com a metragem atual de cada serviço (itens do catálogo e avulsos ficam). */
   function recalcKits() {
-    const kitIds = [...new Set(items.map((i) => i.fromKit).filter(Boolean))] as string[];
+    const applied = [...new Set(items.map((i) => i.fromKit).filter(Boolean))] as string[];
     setItems((prev) => {
-      const next = prev.filter((i) => !i.fromKit);
-      for (const id of kitIds) {
-        const kit = kits.find((k) => k.id === id);
-        if (!kit) continue;
-        for (const e of expandKit(qty, kit.rules)) {
-          const ex = next.find((i) => i.materialId === e.materialId && i.fromKit);
-          if (ex) ex.quantity = String(parseDecimal(ex.quantity) + e.quantity);
-          else next.push({ key: key(), materialId: e.materialId ?? null, name: e.name, unitLabel: e.unitLabel, quantity: String(e.quantity), unitPrice: centsToInput(e.unitPriceCents), fromKit: id });
-        }
+      const next = prev.filter((i) => !i.fromKit).map((i) => ({ ...i }));
+      for (const tag of applied) {
+        const [lineKey, kitId] = tag.split(":");
+        const kit = kits.find((k) => k.id === kitId);
+        const line = lineInfo.find((l) => l.key === lineKey);
+        if (kit && line && line.qty > 0) mergeKit(next, lineKey, kit, line.qty);
       }
       return next;
     });
-    setKitQty(qty);
+    setKitQty(Object.fromEntries(lineInfo.map((l) => [l.key, l.qty])));
   }
 
   const [addMat, setAddMat] = useState("");
@@ -279,8 +293,8 @@ export function BudgetEditor({
     setError(null);
     if (clientMode === "existing" && !client) return setError("Escolha um cliente ou cadastre um novo.");
     if (clientMode === "new" && newClient.name.trim().length < 2) return setError("Informe o nome do cliente.");
-    if (!serviceId) return setError("Escolha o serviço.");
-    if (!(qty > 0)) return setError("Informe a quantidade (ex.: metragem).");
+    if (lineInfo.some((l) => !l.serviceId)) return setError(lines.length > 1 ? "Escolha o serviço de cada linha (ou remova a linha vazia)." : "Escolha o serviço.");
+    if (lineInfo.some((l) => !(l.qty > 0))) return setError("Informe a quantidade de cada serviço (ex.: metragem).");
     if (discountTooHigh) return setError(`Desconto máximo para colaboradores: ${maxDiscount}%.`);
     if (startDate && endDate && endDate < startDate) return setError("O término previsto não pode ser antes do início.");
     if (!workDays.length) return setError("Escolha ao menos um dia de trabalho.");
@@ -288,8 +302,7 @@ export function BudgetEditor({
       id: initial.id,
       clientId: clientMode === "existing" ? client?.id : undefined,
       newClient: clientMode === "new" ? newClient : undefined,
-      serviceId,
-      quantity: qty,
+      services: lineInfo.map((l) => ({ serviceId: l.serviceId, quantity: l.qty })),
       items: items.map((i) => ({
         materialId: i.materialId,
         name: i.name,
@@ -378,28 +391,49 @@ export function BudgetEditor({
           <AddressFields value={address} onChange={setAddress} />
         </Section>
 
-        <Section title="3. Serviço">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <label className="block sm:col-span-2">
-              <span className="label">Serviço *</span>
-              <select className="input" value={serviceId} onChange={(e) => setServiceId(e.target.value)}>
-                <option value="">Escolha…</option>
-                {services
-                  .filter((s) => s.active || s.id === serviceId)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} — {formatMoney(s.priceCents)}/{unitShort(s.unit)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <Input label={`Quantidade (${service ? unitShort(service.unit) : "m²"}) *`} value={quantity} onChange={setQuantity} inputMode="decimal" placeholder="Ex.: 42,5" />
+        <Section title={lines.length > 1 ? "3. Serviços" : "3. Serviço"}>
+          <div className="space-y-3">
+            {lineInfo.map((l, idx) => (
+              <div key={l.key} className={cn("grid gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end", lines.length > 1 && "rounded-lg border border-slate-200 p-3")}>
+                <label className="block">
+                  <span className="label">{lines.length > 1 ? `Serviço ${idx + 1} *` : "Serviço *"}</span>
+                  <select className="input" value={l.serviceId} onChange={(e) => updateLine(l.key, { serviceId: e.target.value })}>
+                    <option value="">Escolha…</option>
+                    {services
+                      .filter((s) => s.active || s.id === l.serviceId)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} — {formatMoney(s.priceCents)}/{unitShort(s.unit)}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <Input label={`Quantidade (${l.service ? unitShort(l.service.unit) : "m²"}) *`} value={l.quantity} onChange={(v) => updateLine(l.key, { quantity: v })} inputMode="decimal" placeholder="Ex.: 42,5" />
+                {lines.length > 1 ? (
+                  <button type="button" className="btn-ghost btn-sm text-slate-500 hover:text-red-600" onClick={() => removeLine(l.key)} aria-label={`Remover serviço ${idx + 1}`}>
+                    Remover
+                  </button>
+                ) : (
+                  <span className="hidden sm:block" />
+                )}
+                {l.service && l.qty > 0 && (
+                  <p className="text-sm text-slate-600 sm:col-span-3">
+                    {formatNumber(l.qty)} {unitShort(l.service.unit)} × {formatMoney(l.service.priceCents)} = <strong>{formatMoney(totals.services[idx]?.totalCents ?? 0)}</strong>
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
-          {service && qty > 0 && (
-            <p className="mt-3 text-sm text-slate-600">
-              Serviço: {formatNumber(qty)} {unitShort(service.unit)} × {formatMoney(service.priceCents)} = <strong>{formatMoney(totals.serviceCents)}</strong>
-            </p>
-          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" className="btn-secondary btn-sm" onClick={() => setLines((p) => [...p, { key: key(), serviceId: "", quantity: "" }])} disabled={lines.length >= 20}>
+              + Adicionar outro serviço
+            </button>
+            {lines.length > 1 && totals.serviceCents > 0 && (
+              <span className="text-sm text-slate-600">
+                Total dos serviços: <strong>{formatMoney(totals.serviceCents)}</strong>
+              </span>
+            )}
+          </div>
         </Section>
 
         <Section title="4. Materiais">
@@ -427,24 +461,36 @@ export function BudgetEditor({
               </div>
             )}
           </fieldset>
-          {serviceKits.length > 0 && (
-            <div className="mb-4">
-              <div className="mb-2 text-xs font-medium uppercase tracking-wide text-slate-500">Kits prontos — calculam a quantidade pela metragem</div>
-              <div className="flex flex-wrap gap-2">
-                {serviceKits.map((k) => (
-                  <button key={k.id} type="button" onClick={() => applyKit(k)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand/5" title={k.description}>
-                    <span className="block font-medium">+ {k.name}</span>
-                    <span className="text-xs text-slate-500">{k.rules.length} materiais</span>
-                  </button>
+          {lineInfo.some((l) => l.serviceId && kitsFor(l.serviceId).length > 0) && (
+            <div className="mb-4 space-y-3">
+              <div className="text-xs font-medium uppercase tracking-wide text-slate-500">Kits prontos — calculam a quantidade pela metragem</div>
+              {lineInfo
+                .filter((l) => l.serviceId && kitsFor(l.serviceId).length > 0)
+                .map((l) => (
+                  <div key={l.key}>
+                    {lines.length > 1 && (
+                      <div className="mb-1 text-xs text-slate-500">
+                        Para <strong className="text-slate-700">{l.service?.name}</strong>
+                        {l.qty > 0 && l.service ? ` (${formatNumber(l.qty)} ${unitShort(l.service.unit)})` : ""}
+                      </div>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {kitsFor(l.serviceId).map((k) => (
+                        <button key={k.id} type="button" onClick={() => applyKit(l.key, k)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand/5" title={k.description}>
+                          <span className="block font-medium">+ {k.name}</span>
+                          <span className="text-xs text-slate-500">{k.rules.length} materiais</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 ))}
-              </div>
             </div>
           )}
-          {kitItemsStale && (
+          {staleLines.length > 0 && (
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              A quantidade mudou desde que o kit foi aplicado.
+              A quantidade mudou desde que o kit foi aplicado ({staleLines.map((l) => l.service?.name).join(", ")}).
               <button type="button" className="btn-secondary btn-sm" onClick={recalcKits}>
-                Recalcular para {formatNumber(qty)} {service ? unitShort(service.unit) : ""}
+                Recalcular materiais
               </button>
             </div>
           )}
@@ -755,7 +801,7 @@ export function BudgetEditor({
         <div className="card p-5">
           <h2 className="text-sm font-semibold text-slate-800">Resumo</h2>
           <dl className="mt-4 space-y-2 text-sm">
-            <Row label="Serviço" value={formatMoney(totals.serviceCents)} />
+            <Row label={lines.length > 1 ? `Serviços (${lines.length})` : "Serviço"} value={formatMoney(totals.serviceCents)} />
             {clientBuys ? (
               <Row label={`Materiais (${items.length}) — cliente compra`} value="fora do total" className="text-slate-400" />
             ) : (
@@ -770,9 +816,9 @@ export function BudgetEditor({
             <span className="text-sm font-medium text-slate-600">Total</span>
             <span className="text-2xl font-bold tabular-nums">{formatMoney(totals.totalCents)}</span>
           </div>
-          {qty > 0 && totals.totalCents > 0 && service && (
+          {totalQty > 0 && totals.totalCents > 0 && firstLine.service && (
             <p className="mt-1 text-right text-xs text-slate-500">
-              {formatMoney(Math.round(totals.totalCents / qty))} por {unitShort(service.unit)}
+              {formatMoney(Math.round(totals.totalCents / totalQty))} por {unitShort(firstLine.service.unit)}
             </p>
           )}
           {clientBuys && items.length > 0 && (

@@ -13,6 +13,8 @@ export type BudgetRow = {
   quantity: string | number;
   serviceUnit: string;
   unknownQuantity: boolean;
+  /** Vários serviços: a metragem de cada um fica no orçamento, não na lista. */
+  serviceCount?: number;
   createdAt: Date;
   clientName: string;
   ownerName: string | null;
@@ -35,7 +37,7 @@ export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; sho
                     <div className="truncate font-medium text-slate-900">{r.clientName}</div>
                     <div className="truncate text-xs text-slate-500">
                       #{r.number} · {r.serviceName || "Sem serviço"}
-                      {!r.unknownQuantity && Number(r.quantity) > 0 ? ` · ${formatNumber(Number(r.quantity))} ${unitShort(r.serviceUnit)}` : ""}
+                      {!r.unknownQuantity && (r.serviceCount ?? 1) === 1 && Number(r.quantity) > 0 ? ` · ${formatNumber(Number(r.quantity))} ${unitShort(r.serviceUnit)}` : ""}
                     </div>
                   </div>
                   <div className="shrink-0 text-right font-semibold tabular-nums">{r.totalCents ? formatMoney(r.totalCents) : "—"}</div>
@@ -84,7 +86,7 @@ export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; sho
                 </td>
                 <td className="hidden text-slate-600 md:table-cell">
                   {r.serviceName || "—"}
-                  {!r.unknownQuantity && Number(r.quantity) > 0 && (
+                  {!r.unknownQuantity && (r.serviceCount ?? 1) === 1 && Number(r.quantity) > 0 && (
                     <span className="text-slate-400">
                       {" "}
                       · {formatNumber(Number(r.quantity))} {unitShort(r.serviceUnit)}

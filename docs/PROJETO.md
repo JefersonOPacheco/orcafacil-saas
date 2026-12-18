@@ -100,8 +100,8 @@ Regras gerais do código:
 
 ### Orçamento
 - Cliente novo ou cadastrado; endereço com busca de CEP.
-- Serviço com preço do catálogo (fonte única de preço: site = orçamento).
-- **Materiais**: kits calculam quantidades pela metragem (consumo, perda, embalagem); catálogo por SKU; itens avulsos.
+- **Um ou vários serviços** no mesmo orçamento (ex.: parede + forro + sanca), cada um com a sua quantidade; preço sempre do catálogo (fonte única de preço: site = orçamento). Na proposta aparece uma linha por serviço.
+- **Materiais**: kits calculam quantidades pela metragem de cada serviço (consumo, perda, embalagem); o mesmo material de serviços diferentes soma na mesma linha; "Recalcular materiais" refaz tudo quando uma metragem muda; catálogo por SKU; itens avulsos.
 - **Quem compra o material**: a empresa (entra no total, com **margem %** e **frete**) ou o cliente (lista separada, **só material e quantidade, sem preços**, com copiar e enviar pelo WhatsApp).
 - **Margem sobre materiais**: padrão da empresa, ajustável por proposta. Custo/margem/lucro ficam escondidos em "▸ Detalhes internos" (dá para montar com o cliente olhando).
 - **Frete**: valor por km × km (ida e volta opcional), com **frete mínimo**. Distância de carro calculada entre a saída do material e a obra (CEP + número), com link "Conferir no Google Maps"; km e valor editáveis.
@@ -114,7 +114,7 @@ Regras gerais do código:
 Marca da empresa, itens, frete, total, prazo e execução, condições, assinatura com o dedo (data, hora, IP, código de verificação), cópia assinada por e-mail com link de acompanhamento da obra.
 
 ### Obras
-- Criadas quando o cliente assina, com as etapas padrão do serviço (medição já concluída) e o prazo/dias/horário da proposta.
+- Criadas quando o cliente assina, com as etapas padrão dos serviços (com vários serviços, etapas de mesmo nome aparecem uma vez só; medição já concluída) e o prazo/dias/horário da proposta.
 - Etapas, responsável, datas, anotações; **pausar** (motivo interno) e **retomar**; cancelar (justificativa obrigatória); **excluir** (só administrador, vai para o histórico).
 - **Fotos** por etapa (reduzidas no celular antes do envio).
 - **Link de acompanhamento** para o cliente: etapas, fotos em tela cheia, dias/horário, WhatsApp da empresa. Expira X dias após concluir (padrão 30, configurável). As fotos continuam guardadas.
@@ -151,6 +151,7 @@ CPF/CNPJ/telefone/CEP com máscara e validação; exportação Excel/CSV; import
 - Frete sugerido para SP: ~R$ 3,00/km ida e volta, mínimo ~R$ 100 (estimativa; ajustar com os depósitos).
 - Margem sugerida de materiais: 15–20% (até 25–30% em obra pequena).
 - Excluir orçamento apaga a obra junto, com histórico só para o administrador.
+- Orçamento pode ter **vários serviços**; o pedido pelo site continua com um serviço (a equipe adiciona os outros ao montar a proposta).
 - **Não fazer**: avisar o responsável na hora em que o cliente abre a proposta (o dono não quis).
 
 ---
@@ -166,7 +167,7 @@ git push                                       # publica na Vercel (migrações 
 ```
 
 - Ambiente local usado até aqui: Postgres 16 local, `npm run seed:dev` cria empresas de exemplo (`drywall-prime`, contas `@prime.test`, dono da plataforma `dono@plataforma.test` — só para desenvolvimento).
-- Testes de tela (Playwright) ficaram fora do repositório; os testes de integração cobrem as regras principais (53 testes em 18/12/2026).
+- Testes de tela (Playwright) ficaram fora do repositório; os testes de integração cobrem as regras principais (55 testes em 18/12/2026).
 - Nunca commitar `.env` nem senhas. Senhas reais só nas variáveis da Vercel.
 
 ---
@@ -197,3 +198,5 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Configurações em abas; site da empresa redesenhado.
 - Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
 - Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.
+- Apresentações (completa e resumida) e resumo escrito do sistema para compartilhar.
+- **Vários serviços no mesmo orçamento** (parede + forro + sanca…), com kits por serviço, proposta com uma linha por serviço e obra com as etapas de todos (tabela `budget_services`, migração 0010).

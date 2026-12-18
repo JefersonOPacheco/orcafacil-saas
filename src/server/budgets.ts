@@ -95,6 +95,7 @@ export async function listBudgets(ctx: CompanyCtx, f: BudgetFilters = {}) {
       quantity: b.quantity,
       serviceUnit: b.serviceUnit,
       unknownQuantity: b.unknownQuantity,
+      serviceCount: b.serviceCount,
       createdAt: b.createdAt,
       source: b.source,
       viewedAt: b.viewedAt,
@@ -127,6 +128,17 @@ async function loadBudgetDetails(row: typeof b.$inferSelect) {
     .from(schema.budgetItems)
     .where(eq(schema.budgetItems.budgetId, row.id))
     .orderBy(asc(schema.budgetItems.sortOrder));
+  const svcRows = await db
+    .select()
+    .from(schema.budgetServices)
+    .where(eq(schema.budgetServices.budgetId, row.id))
+    .orderBy(asc(schema.budgetServices.sortOrder));
+  // Orçamentos sem a lista (pedido do site ainda sem serviço) usam o resumo do próprio orçamento.
+  const services = svcRows.length
+    ? svcRows.map((r) => ({ serviceId: r.serviceId, name: r.name, unit: r.unit, unitPriceCents: r.unitPriceCents, quantity: Number(r.quantity), totalCents: r.totalCents }))
+    : row.serviceName
+      ? [{ serviceId: row.serviceId, name: row.serviceName, unit: row.serviceUnit, unitPriceCents: row.unitPriceCents, quantity: Number(row.quantity), totalCents: row.serviceCents }]
+      : [];
   const events = await db
     .select()
     .from(schema.budgetEvents)
@@ -150,6 +162,7 @@ async function loadBudgetDetails(row: typeof b.$inferSelect) {
     materialsMarkupPercent: Number(row.materialsMarkupPercent),
     freightKm: row.freightKm == null ? null : Number(row.freightKm),
     client,
+    services,
     items: items.map((i) => ({ ...i, quantity: Number(i.quantity) })),
     events,
     createdByName: nameOf(row.createdById),
@@ -275,8 +288,18 @@ export const budgetInputSchema = z.object({
   id: z.string().uuid().optional(),
   clientId: z.string().uuid().optional(),
   newClient: clientInputSchema.optional(),
-  serviceId: z.string().uuid({ message: "Escolha o serviço" }),
-  quantity: z.coerce.number().min(0).max(1_000_000),
+  /** Forma antiga (um serviço só): convertida em `services`. */
+  serviceId: z.string().uuid().optional(),
+  quantity: z.coerce.number().min(0).max(1_000_000).optional(),
+  services: z
+    .array(
+      z.object({
+        serviceId: z.string().uuid({ message: "Escolha o serviço" }),
+        quantity: z.coerce.number().min(0).max(1_000_000),
+      }),
+    )
+    .max(20, "No máximo 20 serviços por orçamento.")
+    .optional(),
   items: z
     .array(
       z.object({
@@ -346,13 +369,26 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       }
     }
 
-    // Serviço: sempre da empresa e preço sempre do catálogo (fonte única de preço).
-    const [service] = await tx
+    // Serviços: sempre da empresa e preço sempre do catálogo (fonte única de preço).
+    const lines = input.services?.length ? input.services : input.serviceId ? [{ serviceId: input.serviceId, quantity: input.quantity ?? 0 }] : [];
+    if (!lines.length) throw new ActionError("Escolha o serviço.");
+    if (lines.some((l) => !(l.quantity > 0))) throw new ActionError("Informe a quantidade de cada serviço (ex.: metragem).");
+    const svcIds = [...new Set(lines.map((l) => l.serviceId))];
+    const svcRows = await tx
       .select()
       .from(schema.services)
-      .where(and(eq(schema.services.id, input.serviceId), eq(schema.services.companyId, ctx.companyId)));
-    if (!service) throw new ActionError("Serviço inválido.");
-    if (!service.active && existing?.serviceId !== service.id) throw new ActionError("Este serviço está desativado.");
+      .where(and(inArray(schema.services.id, svcIds), eq(schema.services.companyId, ctx.companyId)));
+    const previousIds = existing
+      ? (await tx.select({ id: schema.budgetServices.serviceId }).from(schema.budgetServices).where(eq(schema.budgetServices.budgetId, existing.id))).map((r) => r.id)
+      : [];
+    if (existing?.serviceId) previousIds.push(existing.serviceId);
+    const chosen = lines.map((l) => {
+      const svc = svcRows.find((x) => x.id === l.serviceId);
+      if (!svc) throw new ActionError("Serviço inválido.");
+      if (!svc.active && !previousIds.includes(svc.id)) throw new ActionError(`O serviço "${svc.name}" está desativado.`);
+      return { svc, quantity: round2(l.quantity) };
+    });
+    const service = chosen[0].svc;
 
     // Materiais do catálogo: preço vem do banco, não do navegador.
     const matIds = [...new Set(input.items.map((i) => i.materialId).filter((x): x is string => !!x))];
@@ -407,8 +443,7 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
     }
 
     const totals = calculateBudget({
-      unitPriceCents: service.priceCents,
-      quantity: input.quantity,
+      services: chosen.map((c) => ({ unitPriceCents: c.svc.priceCents, quantity: c.quantity })),
       items,
       extraCents: input.extraCents,
       discountPercent: input.discountPercent,
@@ -425,12 +460,13 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
     const values = {
       clientId: clientId!,
       serviceId: service.id,
-      serviceName: service.name,
+      serviceName: chosen.map((c) => c.svc.name).join(" + "),
       serviceUnit: service.unit,
       unitPriceCents: service.priceCents,
-      quantity: String(round2(input.quantity)),
+      quantity: String(chosen[0].quantity),
       unknownQuantity: false,
       serviceCents: totals.serviceCents,
+      serviceCount: chosen.length,
       materialsCents: totals.materialsCents,
       materialsMode: input.materialsMode,
       // Cliente que compra o material recebe só o material e a quantidade.
@@ -464,6 +500,7 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       await tx.update(b).set(values).where(eq(b.id, existing.id));
       budgetId = existing.id;
       await tx.delete(schema.budgetItems).where(eq(schema.budgetItems.budgetId, budgetId));
+      await tx.delete(schema.budgetServices).where(eq(schema.budgetServices.budgetId, budgetId));
     } else {
       const number = await nextNumber(tx, ctx.companyId);
       const [row] = await tx
@@ -473,6 +510,19 @@ export async function saveBudget(ctx: CompanyCtx, raw: unknown) {
       budgetId = row.id;
     }
 
+    await tx.insert(schema.budgetServices).values(
+      chosen.map((c, idx) => ({
+        companyId: ctx.companyId,
+        budgetId,
+        serviceId: c.svc.id,
+        name: c.svc.name,
+        unit: c.svc.unit,
+        unitPriceCents: c.svc.priceCents,
+        quantity: String(c.quantity),
+        totalCents: totals.services[idx].totalCents,
+        sortOrder: idx,
+      })),
+    );
     if (totals.items.length) {
       await tx.insert(schema.budgetItems).values(
         totals.items.map((i, idx) => ({
@@ -555,6 +605,14 @@ export async function rejectBudget(ctx: CompanyCtx, id: string, note: string) {
   });
 }
 
+async function serviceLinesOf(tx: Tx, budgetId: string) {
+  return tx
+    .select({ n: schema.budgetServices.name, q: schema.budgetServices.quantity, p: schema.budgetServices.unitPriceCents })
+    .from(schema.budgetServices)
+    .where(eq(schema.budgetServices.budgetId, budgetId))
+    .orderBy(asc(schema.budgetServices.sortOrder));
+}
+
 /** Conteúdo que o cliente vai assinar — o hash prova que a proposta não mudou depois do envio. */
 async function contentFingerprint(tx: Tx, row: typeof b.$inferSelect) {
   const items = await tx
@@ -573,6 +631,7 @@ async function contentFingerprint(tx: Tx, row: typeof b.$inferSelect) {
       d: row.discountPercent,
       t: row.totalCents,
       notes: row.notes,
+      ...(row.serviceCount > 1 ? { sv: await serviceLinesOf(tx, row.id) } : {}),
       // Só entra quando diferente do padrão, para não invalidar propostas já enviadas.
       ...(row.materialsMode === "CLIENT" ? { m: "CLIENT", sp: row.materialsShowPrices } : {}),
       ...(row.freightCents > 0 ? { fr: row.freightCents } : {}),
@@ -738,6 +797,10 @@ export async function duplicateBudget(ctx: CompanyCtx, id: string) {
     if (items.length) {
       await tx.insert(schema.budgetItems).values(items.map(({ id: _i, ...it }) => ({ ...it, budgetId: copy.id })));
     }
+    const svcs = await tx.select().from(schema.budgetServices).where(eq(schema.budgetServices.budgetId, id));
+    if (svcs.length) {
+      await tx.insert(schema.budgetServices).values(svcs.map(({ id: _i, ...it }) => ({ ...it, budgetId: copy.id })));
+    }
     await event(tx, ctx, copy.id, "created", `Cópia do orçamento nº ${row.number}`);
     return { id: copy.id };
   });
@@ -855,12 +918,26 @@ export async function createProjectFromBudget(tx: Tx, row: typeof b.$inferSelect
       trackToken: randomBytes(18).toString("base64url"),
     })
     .returning({ id: schema.projects.id });
-  if (row.serviceId) {
-    const stages = await tx
+  // Etapas de todos os serviços, na ordem dos serviços; etapas com o mesmo nome (medição, limpeza…) aparecem uma vez só.
+  const svcIds = (await tx.select({ id: schema.budgetServices.serviceId }).from(schema.budgetServices).where(eq(schema.budgetServices.budgetId, row.id)).orderBy(asc(schema.budgetServices.sortOrder)))
+    .map((r) => r.id)
+    .filter((x): x is string => !!x);
+  if (!svcIds.length && row.serviceId) svcIds.push(row.serviceId);
+  if (svcIds.length) {
+    const all = await tx
       .select()
       .from(schema.serviceStages)
-      .where(and(eq(schema.serviceStages.serviceId, row.serviceId), eq(schema.serviceStages.companyId, row.companyId)))
+      .where(and(inArray(schema.serviceStages.serviceId, svcIds), eq(schema.serviceStages.companyId, row.companyId)))
       .orderBy(asc(schema.serviceStages.sortOrder));
+    const seen = new Set<string>();
+    const stages = svcIds
+      .flatMap((sid) => all.filter((st) => st.serviceId === sid))
+      .filter((st) => {
+        const k = st.name.trim().toLowerCase();
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      });
     if (stages.length) {
       await tx.insert(schema.projectStages).values(
         stages.map((s, i) => ({

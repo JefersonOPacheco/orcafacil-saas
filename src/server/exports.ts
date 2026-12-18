@@ -102,7 +102,7 @@ export async function buildExport(ctx: CompanyCtx, kind: ExportKind): Promise<{ 
           { header: "Término previsto", width: 14 },
         ],
         rows: rows.map(({ b: r, client, phone, owner }) => [
-          r.number, statusLabel(effectiveStatus(r)), client, phone, r.serviceName, r.unknownQuantity ? null : Number(r.quantity),
+          r.number, statusLabel(effectiveStatus(r)), client, phone, r.serviceName, r.unknownQuantity || r.serviceCount > 1 ? null : Number(r.quantity),
           UNIT_LABELS[r.serviceUnit]?.short ?? r.serviceUnit, reais(r.serviceCents), reais(r.materialsCents), r.materialsMode === "CLIENT" ? "Cliente" : "Empresa", reais(r.freightCents), reais(r.extraCents),
           reais(r.discountCents), reais(r.totalCents), owner, r.source === "site" ? "Site" : "Interno", r.createdAt, r.sentAt, r.expiresAt,
           r.clientSignedAt, r.declineReason, r.startDate ?? "", r.endDate ?? "",

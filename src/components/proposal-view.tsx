@@ -88,17 +88,19 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
             </tr>
           </thead>
           <tbody>
-            <tr className="border-b border-slate-100 bg-brand/5">
-              <td className="py-3 pr-2">
-                <div className="font-semibold text-slate-900">{budget.serviceName || "Serviço"}</div>
-                <div className="text-xs text-slate-500">Mão de obra / execução do serviço</div>
-              </td>
-              <td className="whitespace-nowrap py-3 pr-2 text-right tabular-nums">
-                {formatNumber(budget.quantity)} {unitShort(budget.serviceUnit)}
-              </td>
-              <td className="hidden py-3 pr-2 text-right tabular-nums sm:table-cell">{formatMoney(budget.unitPriceCents)}</td>
-              <td className="py-3 text-right font-medium tabular-nums">{formatMoney(budget.serviceCents)}</td>
-            </tr>
+            {budget.services.map((l, idx) => (
+              <tr key={idx} className="border-b border-slate-100 bg-brand/5">
+                <td className="py-3 pr-2">
+                  <div className="font-semibold text-slate-900">{l.name || "Serviço"}</div>
+                  <div className="text-xs text-slate-500">Mão de obra / execução do serviço</div>
+                </td>
+                <td className="whitespace-nowrap py-3 pr-2 text-right tabular-nums">
+                  {formatNumber(l.quantity)} {unitShort(l.unit)}
+                </td>
+                <td className="hidden py-3 pr-2 text-right tabular-nums sm:table-cell">{formatMoney(l.unitPriceCents)}</td>
+                <td className="py-3 text-right font-medium tabular-nums">{formatMoney(l.totalCents)}</td>
+              </tr>
+            ))}
             {tableItems.length > 0 && (
               <tr>
                 <td colSpan={4} className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
@@ -138,7 +140,7 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
 
         <div className="ml-auto mt-4 max-w-xs space-y-1 text-sm">
           <div className="flex justify-between">
-            <span className="text-slate-500">Serviço</span>
+            <span className="text-slate-500">{budget.services.length > 1 ? "Serviços" : "Serviço"}</span>
             <span className="tabular-nums">{formatMoney(budget.serviceCents)}</span>
           </div>
           {budget.materialsCents > 0 && !clientBuys && budget.materialsMode !== "CLIENT" && (

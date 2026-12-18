@@ -71,6 +71,13 @@
       "when": 1797610793170,
       "tag": "0009_planos_suporte",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797617092528,
+      "tag": "0010_varios_servicos",
+      "breakpoints": true
     }
   ]
 }

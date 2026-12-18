@@ -101,3 +101,12 @@ describe("configuração do site", () => {
     expect(freightFromKm(0, 3, true, 100)).toBe(0);
   });
 });
+
+describe("vários serviços", () => {
+  it("soma cada serviço com a sua quantidade", () => {
+    const t = calculateBudget({ services: [{ unitPriceCents: 9000, quantity: 18 }, { unitPriceCents: 8500, quantity: 12.5 }], items: [], extraCents: 0, discountPercent: 10 });
+    expect(t.services.map((s) => s.totalCents)).toEqual([162000, 106250]);
+    expect(t.serviceCents).toBe(268250);
+    expect(t.totalCents).toBe(268250 - 26825);
+  });
+});

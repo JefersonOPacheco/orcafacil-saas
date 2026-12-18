@@ -18,7 +18,7 @@ export default async function ClientPage({ params }: { params: Promise<{ id: str
   const budgets = await db
     .select({
       id: b.id, number: b.number, status: b.status, expiresAt: b.expiresAt, totalCents: b.totalCents, serviceName: b.serviceName,
-      quantity: b.quantity, serviceUnit: b.serviceUnit, unknownQuantity: b.unknownQuantity, createdAt: b.createdAt, source: b.source,
+      quantity: b.quantity, serviceUnit: b.serviceUnit, unknownQuantity: b.unknownQuantity, serviceCount: b.serviceCount, createdAt: b.createdAt, source: b.source,
       clientName: schema.clients.name, ownerName: schema.users.name,
     })
     .from(b)
