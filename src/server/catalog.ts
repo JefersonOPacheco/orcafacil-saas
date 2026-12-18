@@ -127,7 +127,8 @@ async function saveMaterialInner(ctx: CompanyCtx, id: string | undefined, rawSku
   if (id) {
     const r = await db
       .update(schema.materials)
-      .set({ ...values, updatedAt: new Date() })
+      // Salvar o material = preço conferido agora.
+      .set({ ...values, priceUpdatedAt: new Date(), updatedAt: new Date() })
       .where(and(eq(schema.materials.id, id), eq(schema.materials.companyId, ctx.companyId)))
       .returning({ id: schema.materials.id });
     if (!r.length) throw new ActionError("Material não encontrado.");
@@ -258,7 +259,8 @@ export async function importMaterialRows(ctx: CompanyCtx, rows: string[][]) {
       if (match) {
         await tx
           .update(schema.materials)
-          .set({ ...d, packageSize: String(d.packageSize), updatedAt: new Date() })
+          // Subir a planilha = preços conferidos agora (mesmo os que não mudaram).
+          .set({ ...d, packageSize: String(d.packageSize), priceUpdatedAt: new Date(), updatedAt: new Date() })
           .where(and(eq(schema.materials.id, match.id), eq(schema.materials.companyId, ctx.companyId)));
         updated++;
       } else {

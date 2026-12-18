@@ -91,12 +91,12 @@ async function draftFor(ctx: CompanyCtx, area = 40) {
 describe("catálogo inicial", () => {
   it("cria serviços, materiais e kits com quantidades proporcionais à área", async () => {
     const kits = await listKits(A.owner.companyId);
-    expect(kits.length).toBe(5);
+    expect(kits.length).toBe(9);
     const kit = kits.find((k) => k.name.startsWith("Parede simples"))!;
     const placas = expandKit(40, kit.rules).find((i) => i.name.startsWith("Placa"))!;
-    expect(placas.quantity).toBe(41); // 40 m² × 2 faces × 1,10 ÷ 2,16
+    expect(placas.quantity).toBe(39); // 40 m² × 2 faces × 1,05 ÷ 2,16
     const placas100 = expandKit(100, kit.rules).find((i) => i.name.startsWith("Placa"))!;
-    expect(placas100.quantity).toBe(102);
+    expect(placas100.quantity).toBe(98);
   });
 });
 
@@ -788,5 +788,29 @@ describe("vários serviços no mesmo orçamento", () => {
     // etapas com o mesmo nome aparecem uma vez só
     expect(new Set(names).size).toBe(names.length);
     expect(names.filter((n) => n === "medição").length).toBe(1);
+  });
+});
+
+describe("catálogo padrão de drywall", () => {
+  it("completar catálogo só adiciona o que falta e não mexe nos preços da empresa", async () => {
+    const { syncDrywallTemplate } = await import("@/server/templates");
+    const before = await listServices(B.owner.companyId);
+    const parede = before.find((s) => s.name === "Parede de drywall")!;
+    await db.update(schema.services).set({ priceCents: 12345 }).where(eq(schema.services.id, parede.id));
+    const again = await db.transaction((tx) => syncDrywallTemplate(tx, B.owner.companyId));
+    expect(again.added).toEqual({ materials: 0, services: 0, kits: 0 });
+    const after = await listServices(B.owner.companyId);
+    expect(after.length).toBe(before.length);
+    expect(after.find((s) => s.id === parede.id)!.priceCents).toBe(12345);
+    expect(after.map((s) => s.unit).sort()).toEqual(["m", "m", "m2", "m2", "m2", "un"]);
+  });
+
+  it("material salvo ganha data de preço conferido", async () => {
+    const mats = await listMaterials(B.owner.companyId);
+    const m = mats[0];
+    await db.update(schema.materials).set({ priceUpdatedAt: new Date("2026-01-01") }).where(eq(schema.materials.id, m.id));
+    await saveMaterial(B.owner, { ...m, price: undefined });
+    const [r] = await db.select().from(schema.materials).where(eq(schema.materials.id, m.id));
+    expect(Date.now() - r.priceUpdatedAt.getTime()).toBeLessThan(60_000);
   });
 });

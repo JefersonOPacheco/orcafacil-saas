@@ -11,6 +11,8 @@ import { SendPanel } from "@/components/send-panel";
 import { ProposalView } from "@/components/proposal-view";
 import { ROLE_LABEL, EDITABLE, STATUS_INFO, effectiveStatus, statusLabel, statusTone } from "@/lib/budget-status";
 import { formatPhone } from "@/lib/br";
+import { quoteRequestText, whatsappLink } from "@/lib/materials";
+import { QuoteRequestButtons } from "@/components/quote-request";
 import {
   approveBudgetAction, assignBudgetAction, cancelBudgetAction, duplicateBudgetAction, rejectBudgetAction, reopenBudgetAction,
   sendBudgetAction, submitBudgetAction, deleteBudgetAction,
@@ -44,6 +46,18 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
   const isManager = canApprove(ctx);
   const editable = EDITABLE.includes(b.status) && !(ctx.role === "COLLABORATOR" && b.status === "PENDING_APPROVAL");
   const ready = !!b.serviceId && b.quantity > 0 && !b.unknownQuantity;
+  const biz = settings.business;
+  const place = [b.address?.district, b.address?.city].filter(Boolean).join(", ");
+  const quoteText = b.items.length
+    ? quoteRequestText({
+        companyName: biz.legalName || ctx.companyName,
+        supplierName: biz.supplierName,
+        budgetNumber: b.number,
+        items: b.items,
+        deliveryPlace: b.materialsMode === "INCLUDED" ? place : undefined,
+        neededBy: b.startDate ? formatDate(b.startDate + "T12:00:00") : null,
+      })
+    : "";
   const sendProps = { id: b.id, phone: b.client?.phone ?? "", email: b.client?.email ?? "", clientName: b.client?.name ?? "", companyName: ctx.companyName, emailOn: emailConfigured() };
 
   return (
@@ -200,6 +214,24 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
               )}
             </div>
           </Card>
+
+          {quoteText && (
+            <Card title="Cotação dos materiais">
+              <p className="mb-3 text-sm text-slate-600">
+                Manda para a loja só a lista de materiais e as quantidades (sem os seus preços), para conferir o valor antes de fechar.
+              </p>
+              <QuoteRequestButtons text={quoteText} href={whatsappLink(quoteText, biz.supplierWhatsapp)} supplierName={biz.supplierName} />
+              {ctx.role === "OWNER" && !biz.supplierWhatsapp && (
+                <p className="mt-2 text-xs text-slate-500">
+                  Dica: cadastre o WhatsApp da loja em{" "}
+                  <Link href="/app/empresa/materiais" className="underline">
+                    Configurações › Materiais e frete
+                  </Link>{" "}
+                  para abrir direto a conversa.
+                </p>
+              )}
+            </Card>
+          )}
 
           {isManager && members.length > 0 && !["ACCEPTED", "CANCELLED"].includes(b.status) && (
             <Card title="Responsável">

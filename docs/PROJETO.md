@@ -151,6 +151,8 @@ CPF/CNPJ/telefone/CEP com máscara e validação; exportação Excel/CSV; import
 - Frete sugerido para SP: ~R$ 3,00/km ida e volta, mínimo ~R$ 100 (estimativa; ajustar com os depósitos).
 - Margem sugerida de materiais: 15–20% (até 25–30% em obra pequena).
 - Excluir orçamento apaga a obra junto, com histórico só para o administrador.
+- Materiais: preços vêm da loja da empresa (Obramax no caso do dono). Sem integração automática por enquanto: planilha + aviso de preço antigo (30 dias) + botão "Pedir cotação". Integração só com parceria formal com a loja.
+- Catálogo padrão de drywall: preço do serviço = só mão de obra; material pelos kits com margem. Valores de referência de SP em `docs/PESQUISA-DRYWALL.md`.
 - Orçamento pode ter **vários serviços**; o pedido pelo site continua com um serviço (a equipe adiciona os outros ao montar a proposta).
 - **Não fazer**: avisar o responsável na hora em que o cliente abre a proposta (o dono não quis).
 
@@ -181,6 +183,8 @@ git push                                       # publica na Vercel (migrações 
 5. Agenda de visitas técnicas e medições.
 6. Financeiro simples (sinal e parcelas por obra).
 7. Depoimentos reais na página de vendas.
+8. Parcerias com lojas de material (Obramax primeiro) para preços atualizados e pedido direto — ver `MELHORIAS.md` item 9.
+9. Expandir para outras áreas (pintura, elétrica, pisos) com catálogo padrão por área.
 
 Pendências de configuração do dono: WhatsApp e preços na Página de vendas (remover o plano "Empresa" se ainda aparecer); completar a empresa `/demo`; repositório GitHub **privado**; Vercel Pro antes de cobrar; preencher endereço, frete e margem da empresa.
 
@@ -199,4 +203,5 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
 - Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.
 - Apresentações (completa e resumida) e resumo escrito do sistema para compartilhar.
+- Preço atualizado em / aviso de preço antigo; botão "Pedir cotação" (WhatsApp da loja); catálogo padrão de drywall revisado (sanca, cortineiro, nicho) e botão "Completar com o catálogo padrão" (migração 0011).
 - **Vários serviços no mesmo orçamento** (parede + forro + sanca…), com kits por serviço, proposta com uma linha por serviço e obra com as etapas de todos (tabela `budget_services`, migração 0010).

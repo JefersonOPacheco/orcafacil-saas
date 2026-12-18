@@ -11,9 +11,10 @@ import { searchClientsAction } from "@/actions/clients";
 import { cn } from "./ui";
 import { formatPhone } from "@/lib/br";
 import { MaskedInput } from "@/components/masked-input";
+import { STALE_PRICE_DAYS } from "@/lib/materials";
 
 type Service = { id: string; name: string; unit: string; priceCents: number; active: boolean };
-type Material = { id: string; sku: string; name: string; category: string; packageLabel: string; priceCents: number; active: boolean };
+type Material = { id: string; sku: string; name: string; category: string; packageLabel: string; priceCents: number; active: boolean; stale?: boolean };
 type Kit = { id: string; name: string; description: string; serviceId: string | null; rules: KitRule[] };
 type Address = { zip?: string; street?: string; number?: string; complement?: string; district?: string; city?: string; state?: string };
 /** fromKit = "<linha do serviço>:<kit>", para recalcular quando a metragem daquela linha muda. */
@@ -287,6 +288,8 @@ export function BudgetEditor({
     setCustom({ name: "", unitLabel: "un", quantity: "1", unitPrice: "" });
   }
 
+  const staleItems = items.filter((i) => i.materialId && materials.find((m) => m.id === i.materialId)?.stale);
+
   const discountTooHigh = role === "COLLABORATOR" && parseDecimal(discount) > maxDiscount;
 
   function save() {
@@ -495,6 +498,20 @@ export function BudgetEditor({
             </div>
           )}
 
+          {!clientBuys && staleItems.length > 0 && (
+            <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+              ⚠ {staleItems.length === 1 ? "1 material está" : `${staleItems.length} materiais estão`} com preço de mais de {STALE_PRICE_DAYS} dias ({staleItems.slice(0, 3).map((i) => i.name).join(", ")}
+              {staleItems.length > 3 ? "…" : ""}). Vale conferir com a loja antes de enviar.
+              {planning.isOwner && (
+                <>
+                  {" "}
+                  <Link href="/app/catalogo/materiais" className="font-semibold underline" target="_blank">
+                    Atualizar preços
+                  </Link>
+                </>
+              )}
+            </div>
+          )}
           {items.length > 0 ? (
             <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="table-base">

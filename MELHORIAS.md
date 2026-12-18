@@ -10,6 +10,9 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 6. [ ] **Agenda de visitas técnicas e medições** da equipe.
 7. [ ] **Financeiro simples**: sinal e parcelas por obra, e o que já foi recebido.
 8. [ ] **Depoimentos de clientes** na página de vendas (quando houver os primeiros).
+9. [ ] **Parcerias com lojas de material** (Obramax primeiro; depois distribuidores de drywall): pedir arquivo ou acesso com preços atualizados para os clientes do OrçaFácil; botão "mandar lista para a loja" que vira pedido; a loja divulga o sistema aos instaladores e pode pagar comissão por venda. Não existe forma pública de pegar os preços da Obramax (pesquisado em 18/12/2026); ler o site sozinho não é recomendado (regras do site, quebra fácil). Até lá: planilha + botão "Pedir cotação".
+10. [ ] **Outras áreas além de drywall** (pintura, elétrica, hidráulica, pisos): o sistema já é genérico (serviço + kits por m²/metro/unidade); falta montar um catálogo padrão por área, como o de drywall.
+11. [ ] **Pedido pelo site com mais de um serviço** (hoje o cliente escolhe um; a equipe adiciona os outros).
 
 ## Pendências de configuração
 - Preencher WhatsApp e preços em /plataforma → Página de vendas.
@@ -21,6 +24,9 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
 ## Feito em 18/12/2026
+- Materiais com "atualizado em dd/mm" e aviso de preço antigo (mais de 30 dias) no catálogo e no orçamento; salvar ou importar a planilha marca o preço como conferido.
+- Botão "Pedir cotação" no orçamento: lista de materiais e quantidades (sem preços) para a loja, pelo WhatsApp da loja cadastrada em Configurações › Materiais e frete.
+- Catálogo padrão de drywall revisado com pesquisa de SP (docs/PESQUISA-DRYWALL.md): nomes mais simples, novos serviços (sanca, cortineiro, nicho), kits novos e preços/consumos ajustados; botão "Completar com o catálogo padrão" para empresas existentes (não muda preços nem nomes).
 - Vários serviços no mesmo orçamento (ex.: parede + forro), cada um com a sua metragem e os seus kits; proposta mostra uma linha por serviço; a obra junta as etapas.
 - CPF/CNPJ, telefone e CEP formatados ao digitar, validados ao salvar e exibidos formatados (dados antigos convertidos).
 - Proposta com "O cliente compra o material": lista de compra separada, fora do total, com copiar e enviar pelo WhatsApp.

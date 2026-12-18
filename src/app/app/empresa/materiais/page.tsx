@@ -6,6 +6,7 @@ import { saveBusinessAction } from "@/actions/site";
 import { SETTINGS_SUBTITLE, SETTINGS_TITLE, SettingsTabs } from "../tabs";
 import { MaterialOriginFields } from "@/components/company-address";
 import { formatMoney } from "@/lib/calc";
+import { MaskedInput } from "@/components/masked-input";
 
 export const metadata = { title: "Materiais e frete" };
 
@@ -50,6 +51,19 @@ export default async function MaterialSettingsPage() {
               Exemplo: obra a {exampleKm} km → frete de <strong>{formatMoney(Math.round(example * 100))}</strong>.
             </p>
           )}
+        </Card>
+        <Card title="Loja onde você compra o material" className="lg:col-span-2">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="label">Nome da loja</span>
+              <input name="supplierName" defaultValue={b.supplierName} className="input" placeholder="Ex.: Obramax Butantã" maxLength={80} />
+            </label>
+            <label className="block">
+              <span className="label">WhatsApp da loja</span>
+              <MaskedInput mask="phone" name="supplierWhatsapp" defaultValue={b.supplierWhatsapp} />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Em cada orçamento aparece o botão “Pedir cotação”, que manda a lista de materiais com as quantidades direto para essa conversa.</p>
         </Card>
         <Card title="De onde sai o material" className="lg:col-span-2">
           <MaterialOriginFields initial={b.materialOrigin} />

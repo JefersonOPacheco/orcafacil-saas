@@ -268,6 +268,8 @@ export const materials = pgTable(
     packageLabel: text("package_label").notNull().default("un"),
     /** Preço de uma embalagem em centavos. */
     priceCents: integer("price_cents").notNull(),
+    /** Quando o preço foi conferido/atualizado pela última vez (aviso de preço antigo). */
+    priceUpdatedAt: timestamp("price_updated_at", { withTimezone: true }).notNull().defaultNow(),
     active: boolean("active").notNull().default(true),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

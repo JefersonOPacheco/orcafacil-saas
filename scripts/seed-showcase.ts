@@ -71,7 +71,7 @@ async function main() {
   const who = [J, P, M];
   for (let i = 0; i < 20; i++) {
     const kind = i % 3 === 0 ? "Forro" : i % 3 === 1 ? "Parede" : "Revestimento";
-    const k = kind === "Forro" ? "Forro estruturado" : kind === "Parede" ? (i % 2 ? "Parede acústica" : "Parede simples") : "Revestimento";
+    const k = kind === "Forro" ? "Forro liso" : kind === "Parede" ? (i % 2 ? "Parede acústica" : "Parede simples") : "Revestimento";
     const area = [18, 24, 32, 45, 60, 28, 75, 38, 52, 22][i % 10];
     const status = i < 10 ? (i % 4 === 3 ? "lost" : "won") : i < 14 ? "sent" : i < 17 ? (i === 14 ? "pending" : "won") : "draft";
     plan.push([i, who[i % 3], kind, k, area, status as never]);

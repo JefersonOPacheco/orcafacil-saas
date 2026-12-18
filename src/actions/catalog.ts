@@ -9,6 +9,8 @@ import { deleteKit, importMaterialRows, importMaterialsCsv, saveKit, saveMateria
 import { readXlsx } from "@/server/spreadsheet";
 import { cleanupOrphanAssets, storeImage } from "@/server/settings";
 import { parseMoneyToCents, parseDecimal } from "@/lib/calc";
+import { syncDrywallTemplate } from "@/server/templates";
+import { audit } from "@/server/audit";
 
 const OWNER = ["OWNER"] as const;
 
@@ -92,5 +94,19 @@ export async function deleteKitAction(_: unknown, fd: FormData): Promise<ActionR
     const ctx = await companyAction([...OWNER]);
     await deleteKit(ctx, String(fd.get("id")));
     revalidatePath("/app/catalogo/kits");
+  });
+}
+
+/** Adiciona os serviços, kits e materiais do catálogo padrão de drywall que a empresa ainda não tem. */
+export async function completeCatalogAction(_: unknown, _fd: FormData): Promise<ActionResult<{ services: number; kits: number; materials: number }>> {
+  return run(async () => {
+    const ctx = await companyAction([...OWNER]);
+    const { added } = await db.transaction((tx) => syncDrywallTemplate(tx, ctx.companyId));
+    await audit(ctx, "catalog.complete", "company", ctx.companyId, added);
+    revalidatePath("/app/catalogo");
+    revalidatePath("/app/catalogo/kits");
+    revalidatePath("/app/catalogo/materiais");
+    revalidatePath(`/${ctx.companySlug}`);
+    return added;
   });
 }

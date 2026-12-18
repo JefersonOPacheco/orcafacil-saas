@@ -61,6 +61,8 @@ export async function saveBusinessAction(_: unknown, fd: FormData): Promise<Acti
         freightPerKm: num(fd.get("freightPerKm")),
         freightRoundTrip: fd.get("freightRoundTrip") === "on",
         freightMin: num(fd.get("freightMin")),
+        supplierName: String(fd.get("supplierName") ?? "").trim(),
+        supplierWhatsapp: String(fd.get("supplierWhatsapp") ?? "").replace(/\D/g, ""),
         materialOrigin: { sameAsCompany: fd.get("origin_same") === "on", ...Object.fromEntries(ADDR.map((k) => [k, String(fd.get(`origin_${k}`) ?? "")])) },
       };
     } else if (section === "obras") {

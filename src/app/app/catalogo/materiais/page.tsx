@@ -4,6 +4,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
 import { importMaterialsAction, saveMaterialAction } from "@/actions/catalog";
 import { centsToInput, formatMoney, formatNumber, unitShort, UNIT_LABELS } from "@/lib/calc";
+import { isPriceStale, shortDate, STALE_PRICE_DAYS } from "@/lib/materials";
 import { CatalogTabs } from "../tabs";
 import { ExportButtons } from "@/components/export-buttons";
 
@@ -68,6 +69,7 @@ export default async function MaterialsPage() {
   const ctx = await requireCompany(["OWNER"]);
   const materials = await listMaterials(ctx.companyId);
   const categories = [...new Set(materials.map((m) => m.category))];
+  const stale = materials.filter((m) => m.active && isPriceStale(m.priceUpdatedAt)).length;
   return (
     <>
       <PageHeader title="Serviços e materiais" subtitle="Preço por embalagem de compra. Os kits convertem o consumo por m² em embalagens." />
@@ -95,6 +97,15 @@ export default async function MaterialsPage() {
         </Card>
       </div>
 
+      {stale > 0 && (
+        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <strong>
+            {stale} {stale === 1 ? "material está" : "materiais estão"} com preço de mais de {STALE_PRICE_DAYS} dias.
+          </strong>{" "}
+          Confira com a loja: baixe a planilha, atualize os preços e importe de volta (ou abra o material e salve). Salvar marca o preço como conferido hoje.
+        </div>
+      )}
+
       <Card title={`${materials.length} materiais`} className="mt-6" padded={false}>
         {categories.map((cat) => (
           <div key={cat}>
@@ -115,6 +126,13 @@ export default async function MaterialsPage() {
                         </span>
                         <span className="text-right">
                           <span className="block font-medium tabular-nums">{formatMoney(m.priceCents)}</span>
+                          {isPriceStale(m.priceUpdatedAt) ? (
+                            <span className="block text-xs font-medium text-amber-700" title={`Preço de mais de ${STALE_PRICE_DAYS} dias — confira com a loja`}>
+                              ⚠ Preço antigo · {shortDate(m.priceUpdatedAt)}
+                            </span>
+                          ) : (
+                            <span className="block text-xs text-slate-500">Atualizado em {shortDate(m.priceUpdatedAt)}</span>
+                          )}
                           <span className="text-xs text-brand group-open:hidden">Editar</span>
                         </span>
                       </summary>
