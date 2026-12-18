@@ -137,7 +137,10 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
                 )
               )}
             </dl>
-            {!finished && (
+            {t.status === "PAUSED" && (
+              <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">A obra está pausada no momento. Fale com a {t.company.name} para saber quando ela volta.</p>
+            )}
+            {!finished && t.status !== "PAUSED" && (
               <p className="mt-3 text-sm text-slate-600">
                 Equipe na obra: <strong>{describeDays(t.workDays)}</strong>, das {t.workStart} às {t.workEnd}.
               </p>
@@ -171,7 +174,7 @@ export default async function TrackingPage({ params }: { params: Promise<{ token
                   <div className="min-w-0 flex-1 pt-0.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`font-medium ${s.done || isCurrent ? "text-slate-900" : "text-slate-500"}`}>{s.name}</span>
-                      {isCurrent && <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">Em andamento</span>}
+                      {isCurrent && (t.status === "PAUSED" ? <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Pausada</span> : <span className="rounded-full bg-brand/10 px-2 py-0.5 text-xs font-semibold text-brand">Em andamento</span>)}
                     </div>
                     {s.description && <p className="text-sm text-slate-500">{s.description}</p>}
                     {s.done && s.doneAt && <p className="text-xs text-emerald-700">Concluída em {fmt(s.doneAt)}</p>}

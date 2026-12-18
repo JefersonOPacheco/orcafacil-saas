@@ -97,6 +97,16 @@ export async function duplicateBudgetAction(_: unknown, fd: FormData): Promise<A
   return r;
 }
 
+export async function deleteBudgetAction(_: unknown, fd: FormData): Promise<ActionResult> {
+  const r = await run(async () => {
+    const ctx = await companyAction(["OWNER"]);
+    await B.deleteBudget(ctx, idOf(fd));
+    revalidatePath("/app", "layout");
+  });
+  if (r.ok) redirect("/app/orcamentos");
+  return r;
+}
+
 export async function assignBudgetAction(_: unknown, fd: FormData): Promise<ActionResult> {
   return run(async () => {
     const ctx = await companyAction(["OWNER", "MANAGER"]);

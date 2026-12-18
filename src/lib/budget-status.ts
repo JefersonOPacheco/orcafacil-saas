@@ -59,6 +59,7 @@ export const STATUS_GROUPS = {
 
 export const PROJECT_STATUS = {
   IN_PROGRESS: { label: "Em andamento", tone: "blue" as const },
+  PAUSED: { label: "Pausada", tone: "amber" as const },
   DONE: { label: "Concluída", tone: "green" as const },
   CANCELLED: { label: "Cancelada", tone: "gray" as const },
 };

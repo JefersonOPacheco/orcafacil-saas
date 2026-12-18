@@ -27,3 +27,4 @@ A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozi
 - Margem (%) sobre materiais e frete por km (distância calculada pelo CEP + número da empresa e da obra, editável).
 - Prazo, dias de trabalho, horário e tipo de local obrigatórios antes de enviar; agenda mensal para gestor e dono com aviso de sobreposição.
 - Lista do cliente que compra o material vai sem preços; tirante (arame nº 10) contado por unidade.
+- Obra pausada (com motivo interno), exclusão de orçamento pelo administrador, card de recusados com % no painel, endereço da empresa separado da saída do material.

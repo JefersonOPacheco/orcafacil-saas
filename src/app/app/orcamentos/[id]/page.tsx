@@ -13,7 +13,7 @@ import { EDITABLE, STATUS_INFO, effectiveStatus, statusLabel, statusTone } from 
 import { formatPhone } from "@/lib/br";
 import {
   approveBudgetAction, assignBudgetAction, cancelBudgetAction, duplicateBudgetAction, rejectBudgetAction, reopenBudgetAction,
-  sendBudgetAction, submitBudgetAction,
+  sendBudgetAction, submitBudgetAction, deleteBudgetAction,
 } from "@/actions/budgets";
 
 const EVENT_LABEL: Record<string, string> = {
@@ -181,6 +181,21 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
               {!["ACCEPTED", "CANCELLED", "DECLINED"].includes(b.status) && (ctx.role !== "COLLABORATOR" || ["DRAFT", "REQUEST", "REJECTED"].includes(b.status)) && (
                 <ActionButton action={cancelBudgetAction} fields={{ id: b.id }} className="btn-ghost w-full text-red-600 hover:bg-red-50" confirmText="Cancelar este orçamento?">
                   Cancelar orçamento
+                </ActionButton>
+              )}
+              {ctx.role === "OWNER" && (
+                <ActionButton
+                  action={deleteBudgetAction}
+                  fields={{ id: b.id }}
+                  className="btn-ghost w-full text-xs text-slate-500 hover:bg-red-50 hover:text-red-700"
+                  pendingText="Excluindo..."
+                  confirmText={
+                    b.status === "ACCEPTED"
+                      ? `Excluir de vez o orçamento nº ${b.number}? Ele foi ASSINADO pelo cliente: a assinatura e o histórico serão apagados. A obra continua, sem o vínculo com a proposta. Isso não pode ser desfeito.`
+                      : `Excluir de vez o orçamento nº ${b.number}? Isso não pode ser desfeito.`
+                  }
+                >
+                  🗑 Excluir orçamento
                 </ActionButton>
               )}
             </div>

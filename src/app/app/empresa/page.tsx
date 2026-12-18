@@ -6,7 +6,7 @@ import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { deleteDepartmentAction, saveDepartmentAction } from "@/actions/team";
 import { saveBusinessAction } from "@/actions/site";
-import { CompanyAddressFields } from "@/components/company-address";
+import { CompanyAddressFields, MaterialOriginFields } from "@/components/company-address";
 import { MaskedInput } from "@/components/masked-input";
 
 export const metadata = { title: "Configurações da empresa" };
@@ -47,8 +47,12 @@ export default async function CompanySettingsPage() {
               </label>
             </div>
             <fieldset className="space-y-4 rounded-lg border border-slate-200 p-4">
-              <legend className="px-1 text-sm font-semibold text-slate-800">Endereço da empresa (saída do material)</legend>
+              <legend className="px-1 text-sm font-semibold text-slate-800">Endereço da empresa</legend>
               <CompanyAddressFields initial={settings.business.address} />
+            </fieldset>
+            <fieldset className="space-y-4 rounded-lg border border-slate-200 p-4">
+              <legend className="px-1 text-sm font-semibold text-slate-800">Saída do material (para o frete)</legend>
+              <MaterialOriginFields initial={settings.business.materialOrigin} />
             </fieldset>
             <fieldset className="grid gap-4 rounded-lg border border-slate-200 p-4 sm:grid-cols-2">
               <legend className="px-1 text-sm font-semibold text-slate-800">Materiais, frete e agenda</legend>

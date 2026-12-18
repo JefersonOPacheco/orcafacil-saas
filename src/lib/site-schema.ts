@@ -156,6 +156,20 @@ export const businessSchema = z.object({
     })
     .default({})
     .catch({ zip: "", street: "", number: "", complement: "", district: "", city: "", state: "" }),
+  /** De onde sai o material (depósito, loja parceira...). Por padrão, o endereço da empresa. */
+  materialOrigin: z
+    .object({
+      sameAsCompany: z.boolean().default(true),
+      zip: text(12),
+      street: text(160),
+      number: text(20),
+      complement: text(80),
+      district: text(80),
+      city: text(80),
+      state: text(2),
+    })
+    .default({})
+    .catch({ sameAsCompany: true, zip: "", street: "", number: "", complement: "", district: "", city: "", state: "" }),
   /** Frete: valor por km rodado, em reais. 0 = não calcula. */
   freightPerKm: z.coerce.number().min(0).max(1000).default(0).catch(0),
   /** Cobra a volta do caminhão também (km × 2). */
@@ -217,4 +231,10 @@ export function themeCssVars(theme: Theme): Record<string, string> {
     "--site-font": FONT_OPTIONS[theme.font].stack,
     "--site-heading-font": FONT_OPTIONS[theme.headingFont].stack,
   };
+}
+
+/** Endereço de saída do material que vale para o frete. */
+export function materialOriginOf(b: Business) {
+  const o = b.materialOrigin;
+  return o.sameAsCompany ? { ...b.address, label: "Endereço da empresa" } : { zip: o.zip, street: o.street, number: o.number, complement: o.complement, district: o.district, city: o.city, state: o.state, label: "Saída do material" };
 }

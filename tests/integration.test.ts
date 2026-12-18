@@ -590,3 +590,65 @@ describe("margem, frete, prazo e agenda", () => {
     expect(t.packageLabel).toBe("Unidade");
   });
 });
+
+describe("obra pausada, exclusão e recusados", () => {
+  it("pausa e retoma a obra; pausada não conta na agenda", async () => {
+    const { setProjectPaused } = await import("@/server/clients-projects");
+    const { checkPeriod } = await import("@/server/agenda");
+    const { id } = await draftFor(A.manager, 12);
+    await saveBudget(A.manager, { id, clientId: (await getBudget(A.manager, id))!.clientId, serviceId: (await getBudget(A.manager, id))!.serviceId!, quantity: 12, startDate: "2027-05-03", endDate: "2027-05-07" });
+    const { token } = await sendBudget(A.manager, id);
+    await signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const pid = (await getBudget(A.manager, id))!.projectId!;
+    expect((await checkPeriod(A.owner, { startDate: "2027-05-03", endDate: "2027-05-07", workDays: [1, 2, 3, 4, 5] }))!.busy + (await checkPeriod(A.owner, { startDate: "2027-05-03", endDate: "2027-05-07", workDays: [1, 2, 3, 4, 5] }))!.full).toBe(5);
+    await expect(setProjectPaused(A.collab, pid, true)).rejects.toThrow(/gestores/);
+    await setProjectPaused(A.manager, pid, true, "Aguardando liberação do condomínio");
+    let proj = await getProject(A.manager, pid);
+    expect(proj!.status).toBe("PAUSED");
+    expect(proj!.pauseReason).toMatch(/condomínio/);
+    const free = await checkPeriod(A.owner, { startDate: "2027-05-03", endDate: "2027-05-07", workDays: [1, 2, 3, 4, 5] });
+    expect(free!.busy + free!.full).toBe(0);
+    const { getPublicTracking } = await import("@/server/tracking");
+    const pub = await getPublicTracking(proj!.trackToken!);
+    expect(pub!.open && pub!.status).toBe("PAUSED");
+    expect(JSON.stringify(pub)).not.toMatch(/condomínio/);
+    await setProjectPaused(A.manager, pid, false);
+    proj = await getProject(A.manager, pid);
+    expect(proj!.status).toBe("IN_PROGRESS");
+    expect(proj!.pausedAt).toBeNull();
+  });
+
+  it("só o dono exclui orçamento; a obra continua", async () => {
+    const { deleteBudget } = await import("@/server/budgets");
+    const { id } = await draftFor(A.manager, 8);
+    await expect(deleteBudget(A.manager, id)).rejects.toThrow(/administrador/);
+    await expect(deleteBudget(B.owner, id)).rejects.toThrow(/não encontrado/);
+    const { token } = await sendBudget(A.manager, id);
+    await signBudget(token, { name: "Cliente Teste", signature: SIG, agree: true }, { ip: "1.1.1.1", userAgent: "x" });
+    const pid = (await getBudget(A.owner, id))!.projectId!;
+    await deleteBudget(A.owner, id);
+    expect(await getBudget(A.owner, id)).toBeNull();
+    const proj = await getProject(A.owner, pid);
+    expect(proj).not.toBeNull();
+    expect(proj!.budgetId).toBeNull();
+  });
+
+  it("painel conta os recusados com percentual", async () => {
+    const before = await getStats(A.owner);
+    const { id } = await draftFor(A.owner, 5);
+    const { token } = await sendBudget(A.owner, id);
+    await declineBudget(token, "Achei caro");
+    const after = await getStats(A.owner);
+    expect(after.declined.count).toBe(before.declined.count + 1);
+    expect(after.declineRate).toBeGreaterThan(0);
+    expect(after.declineRate).toBeLessThanOrEqual(1);
+  });
+
+  it("saída do material: mesmo endereço da empresa ou outro", async () => {
+    const { parseBusiness, materialOriginOf } = await import("@/lib/site-schema");
+    const b1 = parseBusiness({ address: { zip: "01310-100", number: "1000" } });
+    expect(materialOriginOf(b1).zip).toBe("01310-100");
+    const b2 = parseBusiness({ address: { zip: "01310-100", number: "1000" }, materialOrigin: { sameAsCompany: false, zip: "06454-000", number: "10" } });
+    expect(materialOriginOf(b2).zip).toBe("06454-000");
+  });
+});

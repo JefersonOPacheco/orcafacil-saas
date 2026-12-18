@@ -38,6 +38,10 @@ export async function saveBusinessAction(_: unknown, fd: FormData): Promise<Acti
         maxDiscountCollaborator: String(fd.get("maxDiscountCollaborator") ?? "").replace(",", "."),
         trackLinkDays: fd.get("trackLinkDays") ?? undefined,
         address: Object.fromEntries(["zip", "street", "number", "complement", "district", "city", "state"].map((k) => [k, String(fd.get(`addr_${k}`) ?? "")])),
+        materialOrigin: {
+          sameAsCompany: fd.get("origin_same") === "on",
+          ...Object.fromEntries(["zip", "street", "number", "complement", "district", "city", "state"].map((k) => [k, String(fd.get(`origin_${k}`) ?? "")])),
+        },
         freightPerKm: String(fd.get("freightPerKm") ?? "0").replace(",", ".") || "0",
         freightRoundTrip: fd.get("freightRoundTrip") === "on",
         materialsMarkupPercent: String(fd.get("materialsMarkupPercent") ?? "0").replace(",", ".") || "0",

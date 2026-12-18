@@ -87,15 +87,30 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </section>
       )}
 
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Stat label="Em elaboração" value={stats.open.count} hint={stats.open.total ? formatMoney(stats.open.total) : "—"} />
         <Stat label="Aguardando cliente" value={stats.sent.count} hint={stats.sent.total ? formatMoney(stats.sent.total) : "—"} tone="amber" />
         <Stat label="Aceitos" value={stats.won.count} hint={formatMoney(stats.won.total)} tone="green" />
+        <Link href="/app/orcamentos?status=DECLINED" className="block rounded-xl transition hover:ring-2 hover:ring-red-200">
+          <Stat
+            label="Recusados"
+            value={
+              <>
+                {stats.declined.count}
+                {stats.declineRate !== null && <span className="ml-2 text-base font-semibold text-red-500">{Math.round(stats.declineRate * 100)}%</span>}
+              </>
+            }
+            hint={stats.declined.count ? `${formatMoney(stats.declined.total)} perdidos` : "Nenhuma recusa"}
+            tone="red"
+          />
+        </Link>
+        <div className="col-span-2 lg:col-span-1">
         <Stat
           label="Taxa de fechamento"
           value={stats.conversion === null ? "—" : `${Math.round(stats.conversion * 100)}%`}
           hint={stats.avgTicket ? `Ticket médio ${formatMoney(stats.avgTicket)}` : "Aceitos ÷ decididos"}
         />
+        </div>
       </div>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-5">

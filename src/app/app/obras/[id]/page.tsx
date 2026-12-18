@@ -5,6 +5,7 @@ import { getProject, listMembers } from "@/server/clients-projects";
 import { Alert, Badge, Card, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm } from "@/components/forms";
 import { ProjectEditor } from "@/components/project-editor";
+import { PauseProject } from "@/components/pause-project";
 import { toggleStageAction } from "@/actions/projects";
 import { formatMoney } from "@/lib/calc";
 import { PROJECT_STATUS } from "@/lib/budget-status";
@@ -36,13 +37,26 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
           </span>
         }
         actions={
-          p.budget && (
-            <Link href={`/app/orcamentos/${p.budget.id}`} className="btn-secondary">
-              Proposta nº {p.budget.number} · {formatMoney(p.budget.totalCents)}
-            </Link>
-          )
+          <div className="flex flex-wrap items-start justify-end gap-2">
+            {canEdit && (p.status === "IN_PROGRESS" || p.status === "PAUSED") && <PauseProject projectId={p.id} paused={p.status === "PAUSED"} />}
+            {p.budget && (
+              <Link href={`/app/orcamentos/${p.budget.id}`} className="btn-secondary">
+                Proposta nº {p.budget.number} · {formatMoney(p.budget.totalCents)}
+              </Link>
+            )}
+          </div>
         }
       />
+      {p.status === "PAUSED" && (
+        <div className="mb-6">
+          <Alert tone="warning">
+            <strong>Obra pausada</strong>
+            {p.pausedAt ? ` desde ${formatDate(p.pausedAt, true)}` : ""}.
+            {p.pauseReason && <p className="mt-1 whitespace-pre-line">Motivo: “{p.pauseReason}”</p>}
+            <p className="mt-1 text-xs">Ela não ocupa a agenda enquanto estiver pausada. O cliente vê no link de acompanhamento que a obra está pausada (sem o motivo).</p>
+          </Alert>
+        </div>
+      )}
       {p.status === "CANCELLED" && (
         <div className="mb-6">
           <Alert tone="error">
@@ -109,6 +123,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <Card title="Detalhes da obra">
           {canEdit ? (
             <ProjectEditor
+              key={`${p.status}-${p.updatedAt.getTime()}`}
               id={p.id}
               members={members}
               initial={{

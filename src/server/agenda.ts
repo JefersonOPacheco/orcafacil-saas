@@ -168,7 +168,7 @@ export async function checkPeriod(ctx: CompanyCtx, input: { startDate: string; e
   let proposals = 0;
   for (const d of mine) {
     const list = byDay.get(d) ?? [];
-    const obras = list.filter((i) => i.kind === "obra").length;
+    const obras = list.filter((i) => i.kind === "obra" && i.status !== "PAUSED").length;
     if (obras >= cap) full++;
     else if (obras > 0) busy++;
     if (list.some((i) => i.kind === "proposta")) proposals++;

@@ -89,7 +89,7 @@ async function projectScope(ctx: CompanyCtx) {
 
 export async function listProjects(ctx: CompanyCtx, status?: string) {
   const conds = [await projectScope(ctx)];
-  if (status && ["IN_PROGRESS", "DONE", "CANCELLED"].includes(status)) conds.push(eq(p.status, status as "IN_PROGRESS"));
+  if (status && ["IN_PROGRESS", "PAUSED", "DONE", "CANCELLED"].includes(status)) conds.push(eq(p.status, status as "IN_PROGRESS"));
   return db
     .select({
       id: p.id,
@@ -141,11 +141,12 @@ export async function toggleStage(ctx: CompanyCtx, projectId: string, stageId: s
     .update(schema.projectStages)
     .set({ done, doneAt: done ? new Date() : null })
     .where(and(eq(schema.projectStages.id, stageId), eq(schema.projectStages.projectId, projectId), eq(schema.projectStages.companyId, ctx.companyId)));
+  await db.update(p).set({ updatedAt: new Date() }).where(and(eq(p.id, projectId), eq(p.companyId, ctx.companyId)));
 }
 
 const projectUpdateSchema = z.object({
   name: z.string().trim().min(2).max(160),
-  status: z.enum(["IN_PROGRESS", "DONE", "CANCELLED"]),
+  status: z.enum(["IN_PROGRESS", "PAUSED", "DONE", "CANCELLED"]),
   responsibleId: z.string().uuid().nullable(),
   startDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
   endDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().or(z.literal("").transform(() => null)),
@@ -184,11 +185,13 @@ export async function updateProject(ctx: CompanyCtx, id: string, raw: unknown) {
   // Concluída: guarda a data (o link de acompanhamento do cliente expira contando daqui).
   const finished =
     input.status === "DONE" && current.status !== "DONE" ? { finishedAt: new Date() } : input.status !== "DONE" && current.status === "DONE" ? { finishedAt: null } : {};
+  const paused =
+    input.status === "PAUSED" && current.status !== "PAUSED" ? { pausedAt: new Date() } : input.status !== "PAUSED" && current.status === "PAUSED" ? { pausedAt: null, pauseReason: null } : {};
   await db.transaction(async (tx) => {
     const { stages, cancelReason: _c, ...data } = input;
     await tx
       .update(p)
-      .set({ ...data, ...cancel, ...finished, updatedAt: new Date() })
+      .set({ ...data, ...cancel, ...finished, ...paused, updatedAt: new Date() })
       .where(and(eq(p.id, id), eq(p.companyId, ctx.companyId)));
     // Atualiza as etapas mantendo o id das que já existem (as fotos ficam ligadas a elas).
     const existing = await tx.select().from(schema.projectStages).where(eq(schema.projectStages.projectId, id));
@@ -218,4 +221,18 @@ export async function listMembers(companyId: string) {
     .innerJoin(schema.users, eq(schema.users.id, schema.memberships.userId))
     .where(and(eq(schema.memberships.companyId, companyId), eq(schema.memberships.active, true), eq(schema.users.active, true)))
     .orderBy(asc(schema.users.name));
+}
+
+/** Pausar ou retomar a obra (gestor e dono). O motivo fica registrado para a equipe. */
+export async function setProjectPaused(ctx: CompanyCtx, id: string, pause: boolean, reason = "") {
+  if (!canManageProjects(ctx)) throw new ActionError("Somente gestores pausam ou retomam obras.");
+  const proj = await assertProject(ctx, id);
+  if (pause && proj.status !== "IN_PROGRESS") throw new ActionError("Só obras em andamento podem ser pausadas.");
+  if (!pause && proj.status !== "PAUSED") throw new ActionError("A obra não está pausada.");
+  const why = z.string().trim().max(500).parse(reason ?? "");
+  await db
+    .update(p)
+    .set(pause ? { status: "PAUSED", pausedAt: new Date(), pauseReason: why || null, updatedAt: new Date() } : { status: "IN_PROGRESS", pausedAt: null, pauseReason: null, updatedAt: new Date() })
+    .where(and(eq(p.id, proj.id), eq(p.companyId, ctx.companyId)));
+  await audit(ctx, pause ? "project.pause" : "project.resume", "project", proj.id, pause ? { reason: why } : { pausedSince: proj.pausedAt });
 }

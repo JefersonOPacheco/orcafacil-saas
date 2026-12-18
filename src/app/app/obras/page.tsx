@@ -14,8 +14,8 @@ export default async function ProjectsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Obras" subtitle="Cada proposta aceita pelo cliente vira uma obra com etapas." actions={ctx.role !== "COLLABORATOR" ? <ExportButtons kind="obras" /> : undefined} />
-      <div className="mb-4 flex gap-2">
-        {[["IN_PROGRESS", "Em andamento"], ["DONE", "Concluídas"], ["CANCELLED", "Canceladas"], ["all", "Todas"]].map(([v, l]) => (
+      <div className="mb-4 flex flex-wrap gap-2">
+        {[["IN_PROGRESS", "Em andamento"], ["PAUSED", "Pausadas"], ["DONE", "Concluídas"], ["CANCELLED", "Canceladas"], ["all", "Todas"]].map(([v, l]) => (
           <Link key={v} href={`/app/obras?status=${v}`} className={cn("rounded-full border px-3 py-1 text-sm", v === status ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-600")}>
             {l}
           </Link>

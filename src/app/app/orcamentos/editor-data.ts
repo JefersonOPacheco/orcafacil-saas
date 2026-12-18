@@ -1,4 +1,5 @@
 import "server-only";
+import { materialOriginOf } from "@/lib/site-schema";
 import type { CompanyCtx } from "@/server/auth";
 import { listKits, listMaterials, listServices } from "@/server/catalog";
 import { listMembers } from "@/server/clients-projects";
@@ -24,7 +25,7 @@ export async function loadEditorData(ctx: CompanyCtx) {
       markupDefault: settings.business.materialsMarkupPercent,
       freightPerKm: settings.business.freightPerKm,
       freightRoundTrip: settings.business.freightRoundTrip,
-      companyAddress: settings.business.address,
+      companyAddress: materialOriginOf(settings.business),
       canSeeAgenda: ctx.role !== "COLLABORATOR",
       isOwner: ctx.role === "OWNER",
     },

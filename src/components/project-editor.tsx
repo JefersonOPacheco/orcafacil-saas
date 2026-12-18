@@ -68,6 +68,7 @@ export function ProjectEditor({
           <span className="label">Situação</span>
           <select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value })}>
             <option value="IN_PROGRESS">Em andamento</option>
+            <option value="PAUSED">Pausada</option>
             <option value="DONE">Concluída</option>
             <option value="CANCELLED">Cancelada</option>
           </select>

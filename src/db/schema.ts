@@ -474,7 +474,7 @@ export const budgetEvents = pgTable(
   (t) => [index("budget_events_budget_idx").on(t.budgetId)],
 );
 
-export const projectStatus = pgEnum("project_status", ["IN_PROGRESS", "DONE", "CANCELLED"]);
+export const projectStatus = pgEnum("project_status", ["IN_PROGRESS", "PAUSED", "DONE", "CANCELLED"]);
 
 export const projects = pgTable(
   "projects",
@@ -499,6 +499,9 @@ export const projects = pgTable(
     workEnd: scheduleColumns().workEnd,
     siteType: scheduleColumns().siteType,
     siteNotes: scheduleColumns().siteNotes,
+    /** Obra pausada: quando e por quê (o motivo é interno, o cliente não vê). */
+    pausedAt: timestamp("paused_at", { withTimezone: true }),
+    pauseReason: text("pause_reason"),
     /** Quando a obra foi marcada como concluída — o link de acompanhamento expira contando daqui. */
     finishedAt: timestamp("finished_at", { withTimezone: true }),
     /** Token do link de acompanhamento do cliente (/acompanhar/<token>). Só leitura; pode ser trocado. */

@@ -202,6 +202,9 @@ export async function getStats(ctx: CompanyCtx, days?: number) {
     pendingApproval: by.PENDING_APPROVAL?.count ?? 0,
     /** Conversão = aceitos ÷ (aceitos + recusados + vencidos). Enviados ainda em aberto não entram na conta. */
     conversion: decided > 0 ? won.count / decided : null,
+    declined: sum(["DECLINED"]),
+    /** Recusados pelo cliente ÷ decididos (aceitos + recusados + vencidos). */
+    declineRate: decided > 0 ? (by.DECLINED?.count ?? 0) / decided : null,
     avgTicket: won.count > 0 ? Math.round(won.total / won.count) : null,
   };
 }
@@ -633,6 +636,19 @@ export async function cancelBudget(ctx: CompanyCtx, id: string) {
     await tx.update(b).set({ status: "CANCELLED", publicTokenHash: null, updatedAt: new Date() }).where(eq(b.id, id));
     await event(tx, ctx, id, "cancelled");
   });
+}
+
+/** Exclui o orçamento de vez (só o dono). A obra, se existir, continua, sem o vínculo. */
+export async function deleteBudget(ctx: CompanyCtx, id: string) {
+  if (ctx.role !== "OWNER") throw new ActionError("Somente o administrador exclui orçamentos.");
+  const info = await db.transaction(async (tx) => {
+    const row = await lockVisible(tx, ctx, id);
+    const [client] = await tx.select({ name: schema.clients.name }).from(schema.clients).where(eq(schema.clients.id, row.clientId));
+    await tx.delete(b).where(and(eq(b.id, row.id), eq(b.companyId, ctx.companyId)));
+    return { number: row.number, status: row.status, client: client?.name ?? "", totalCents: row.totalCents, signedAt: row.clientSignedAt };
+  });
+  await audit(ctx, "budget.delete", "budget", id, info);
+  return info;
 }
 
 /** Cria uma cópia em rascunho (nova versão). */

@@ -871,7 +871,7 @@ export function AddressFields({ value, onChange }: { value: Address; onChange: (
   }
   return (
     <div className="grid gap-4 sm:grid-cols-6">
-      <label className="block sm:col-span-2">
+      <label className="block sm:col-span-3">
         <span className="label">CEP</span>
         <div className="flex gap-2">
           <MaskedInput mask="cep" value={value.zip ?? ""} onValue={set("zip")} onBlur={lookup} />
@@ -880,7 +880,7 @@ export function AddressFields({ value, onChange }: { value: Address; onChange: (
           </button>
         </div>
       </label>
-      <div className="sm:col-span-4">
+      <div className="sm:col-span-3">
         <Input label="Rua" value={value.street ?? ""} onChange={set("street")} />
       </div>
       <div className="sm:col-span-1">

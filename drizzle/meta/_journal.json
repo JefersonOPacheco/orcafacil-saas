@@ -57,6 +57,13 @@
       "when": 1797597834313,
       "tag": "0007_frete_margem_agenda",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797599819975,
+      "tag": "0008_obra_pausada",
+      "breakpoints": true
     }
   ]
 }

@@ -51,7 +51,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
 
   const days: string[] = [];
   for (let t = gridStart.getTime(); t <= gridEnd.getTime(); t += 86400_000) days.push(toIso(new Date(t)));
-  const load = (d: string) => (byDay.get(d) ?? []).filter((i) => i.kind === "obra").length;
+  const load = (d: string) => (byDay.get(d) ?? []).filter((i) => i.kind === "obra" && i.status !== "PAUSED").length;
   const inMonth = (d: string) => d.slice(0, 7) === ym;
   const overDays = days.filter((d) => inMonth(d) && load(d) > cap).length;
   const fullDays = days.filter((d) => inMonth(d) && load(d) === cap).length;
@@ -63,7 +63,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
       title={`${it.name} · ${it.clientName} · ${it.workStart}–${it.workEnd}`}
       className={`block truncate rounded border px-1.5 py-0.5 text-[11px] font-medium leading-tight ${color.get(it.id)} ${it.kind === "proposta" ? "border-dashed bg-white/60" : ""}`}
     >
-      {it.kind === "proposta" ? "◌ " : ""}
+      {it.kind === "proposta" ? "◌ " : it.status === "PAUSED" ? "⏸ " : ""}
       {it.clientName}
     </Link>
   );
@@ -94,7 +94,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
         </h2>
         {overDays > 0 && <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-800">{overDays} dia(s) acima do limite</span>}
         {fullDays > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">{fullDays} dia(s) no limite</span>}
-        <span className="text-xs text-slate-500">Tracejado = proposta enviada, ainda não fechada.</span>
+        <span className="text-xs text-slate-500">Tracejado = proposta enviada, ainda não fechada. ⏸ = obra pausada (não conta no limite).</span>
       </div>
 
       {/* Grade do mês (tablet e computador) */}
@@ -161,6 +161,7 @@ export default async function AgendaPage({ searchParams }: { searchParams: Promi
                     {it.name}
                   </Link>
                   {it.kind === "proposta" && <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-600">proposta não fechada</span>}
+                  {it.status === "PAUSED" && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">pausada</span>}
                   <div className="text-slate-500">
                     {it.clientName}
                     {it.city ? ` · ${it.city}` : ""}
