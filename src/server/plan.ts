@@ -7,11 +7,11 @@ import { planOf, userLimit, type Feature } from "@/lib/plans";
 
 export async function companyPlan(companyId: string) {
   const [c] = await db
-    .select({ plan: schema.companies.plan, extraUsers: schema.companies.extraUsers, paidUntil: schema.companies.paidUntil })
+    .select({ plan: schema.companies.plan, extraUsers: schema.companies.extraUsers, paidUntil: schema.companies.paidUntil, siteEnabled: schema.companies.siteEnabled })
     .from(schema.companies)
     .where(eq(schema.companies.id, companyId));
   const plan = planOf(c?.plan);
-  return { key: c?.plan ?? "PROFISSIONAL", ...plan, extraUsers: c?.extraUsers ?? 0, limit: userLimit(c?.plan ?? "PROFISSIONAL", c?.extraUsers ?? 0), paidUntil: c?.paidUntil ?? null };
+  return { key: c?.plan ?? "PROFISSIONAL", ...plan, extraUsers: c?.extraUsers ?? 0, limit: userLimit(c?.plan ?? "PROFISSIONAL", c?.extraUsers ?? 0), paidUntil: c?.paidUntil ?? null, siteEnabled: c?.siteEnabled ?? true };
 }
 
 export async function hasFeature(companyId: string, f: Feature) {

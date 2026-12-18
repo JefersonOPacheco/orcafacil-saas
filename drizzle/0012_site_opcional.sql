@@ -1,0 +1,1 @@
+ALTER TABLE "companies" ADD COLUMN "site_enabled" boolean DEFAULT true NOT NULL;

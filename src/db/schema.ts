@@ -64,6 +64,8 @@ export const companies = pgTable(
     plan: text("plan").$type<"ESSENCIAL" | "PROFISSIONAL" | "EMPRESA">().notNull().default("PROFISSIONAL"),
     /** Usuários extras contratados à parte (pacotes), além do limite do plano. */
     extraUsers: integer("extra_users").notNull().default(0),
+    /** Site público da empresa contratado (opcional). Sem ele: só o sistema; logo e contato continuam nas propostas. */
+    siteEnabled: boolean("site_enabled").notNull().default(true),
     /** Cobrança manual enquanto não há integração de pagamento. */
     paidUntil: text("paid_until"),
     billingNote: text("billing_note").notNull().default(""),

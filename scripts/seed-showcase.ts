@@ -25,7 +25,7 @@ async function main() {
   await db.execute(sql`delete from users where email like '%@silva.test'`);
 
   const [admin] = await db.select().from(schema.users).where(eq(schema.users.isPlatformAdmin, true)).limit(1);
-  const { companyId } = await createCompany({ userId: admin.id }, { name: "Silva Drywall", slug: "silva-drywall", ownerName: "Ana Silva", ownerEmail: "ana@silva.test" });
+  const { companyId } = await createCompany({ userId: admin.id }, { name: "Silva Drywall", slug: "silva-drywall", ownerName: "Ana Silva", ownerEmail: "ana@silva.test", siteEnabled: true });
   await db.update(schema.users).set({ passwordHash: await hashPassword("Vitrine12345"), mustChangePassword: false }).where(eq(schema.users.email, "ana@silva.test"));
   const [owner] = await db.select().from(schema.users).where(eq(schema.users.email, "ana@silva.test"));
   const O = ctx(companyId, owner.id, "OWNER", "Ana Silva");

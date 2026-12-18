@@ -50,7 +50,7 @@ export default async function CompanyDataPage() {
               <li>• Cabeçalho das propostas e da cópia assinada.</li>
               <li>• Nome nos e-mails automáticos e no app instalado no celular.</li>
               <li>• O endereço é a saída padrão do material para o frete (dá para mudar em “Materiais e frete”).</li>
-              <li>• Telefone, WhatsApp e endereço do site ficam em “Meu site e marca”.</li>
+              <li>• Telefone, WhatsApp, logo e cores ficam em “Meu site e marca” (ou “Minha marca”).</li>
             </ul>
           </Card>
           <Card title="E-mails do sistema">

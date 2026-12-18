@@ -19,7 +19,7 @@ async function user(email: string, name: string, password: string, extra: Partia
 async function main() {
   await db.execute(sql`truncate users, companies, rate_limits, platform_leads, platform_settings restart identity cascade`);
   const admin = await user("dono@plataforma.test", "Dono da Plataforma", "Plataforma123", { isPlatformAdmin: true });
-  const { companyId } = await createCompany({ userId: admin }, { name: "Drywall Prime", slug: "drywall-prime", ownerName: "Ana Souza", ownerEmail: "admin@prime.test", template: "drywall" });
+  const { companyId } = await createCompany({ userId: admin }, { name: "Drywall Prime", slug: "drywall-prime", ownerName: "Ana Souza", ownerEmail: "admin@prime.test", template: "drywall", siteEnabled: true });
   await db.update(schema.users).set({ passwordHash: await hashPassword("Admin12345"), mustChangePassword: false }).where(eq(schema.users.email, "admin@prime.test"));
   const gestor = await user("gestor@prime.test", "Carlos Gestor", "Gestor12345");
   const colab = await user("colab@prime.test", "Bruno Colaborador", "Colab12345");
@@ -43,7 +43,7 @@ async function main() {
     .where(eq(schema.companySettings.companyId, companyId));
 
   // Segunda empresa para testar isolamento
-  const other = await createCompany({ userId: admin }, { name: "Outra Empresa", slug: "outra-empresa", ownerName: "Zeca", ownerEmail: "admin@outra.test", template: "vazio" });
+  const other = await createCompany({ userId: admin }, { name: "Outra Empresa", slug: "outra-empresa", ownerName: "Zeca", ownerEmail: "admin@outra.test", template: "vazio", siteEnabled: true });
   await applyDrywallTemplate(db, other.companyId);
   await db.update(schema.users).set({ passwordHash: await hashPassword("Outra12345"), mustChangePassword: false }).where(eq(schema.users.email, "admin@outra.test"));
 

@@ -29,6 +29,7 @@ export async function createCompanyAction(_: unknown, fd: FormData): Promise<Act
       ownerName: fd.get("ownerName"),
       ownerEmail: fd.get("ownerEmail"),
       template: fd.get("template") || "drywall",
+      siteEnabled: fd.get("usage") === "site",
     });
     revalidatePath("/plataforma");
     let emailSent = false;
@@ -58,7 +59,7 @@ export async function updateBillingAction(_: unknown, fd: FormData): Promise<Act
   return run(async () => {
     const actor = await platformActor();
     const id = String(fd.get("id"));
-    await updateBilling(actor, id, { plan: fd.get("plan"), extraUsers: fd.get("extraUsers") ?? 0, paidUntil: fd.get("paidUntil") ?? "", billingNote: fd.get("billingNote") ?? "" });
+    await updateBilling(actor, id, { plan: fd.get("plan"), extraUsers: fd.get("extraUsers") ?? 0, paidUntil: fd.get("paidUntil") ?? "", billingNote: fd.get("billingNote") ?? "", siteEnabled: fd.get("siteEnabled") === "on" });
     revalidatePath("/plataforma", "layout");
   });
 }

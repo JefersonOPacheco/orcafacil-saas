@@ -50,6 +50,7 @@ export default async function PlatformPage() {
                       <td className="text-slate-600">{c.owner ?? "—"}</td>
                       <td className="text-sm">
                         {planOf(c.plan).label}
+                        <div className="text-xs text-slate-400">{c.siteEnabled ? "com site" : "só o sistema"}</div>
                         {c.paidUntil && (
                           <div className={`text-xs ${c.paidUntil < today ? "font-semibold text-red-600" : "text-slate-400"}`}>
                             {c.paidUntil < today ? "vencido em " : "pago até "}
@@ -67,9 +68,11 @@ export default async function PlatformPage() {
                       </td>
                       <td className="text-right">
                         <div className="flex justify-end gap-2">
-                          <Link href={`/${c.slug}`} target="_blank" className="btn-ghost btn-sm">
-                            Site
-                          </Link>
+                          {c.siteEnabled && (
+                            <Link href={`/${c.slug}`} target="_blank" className="btn-ghost btn-sm">
+                              Site
+                            </Link>
+                          )}
                           {c.status === "ACTIVE" && (
                             <ActionButton action={enterCompanyAction} fields={{ id: c.id }} className="btn-secondary btn-sm">
                               Entrar
@@ -99,7 +102,7 @@ export default async function PlatformPage() {
               <input name="name" required className="input" />
             </label>
             <label className="block">
-              <span className="label">Endereço do site</span>
+              <span className="label">Endereço da empresa</span>
               <div className="flex items-center gap-1 text-sm text-slate-500">
                 /<input name="slug" className="input" placeholder="gerado a partir do nome" pattern="[a-z0-9]+(-[a-z0-9]+)*" />
               </div>
@@ -112,6 +115,26 @@ export default async function PlatformPage() {
               <span className="label">E-mail do responsável (login)</span>
               <input name="ownerEmail" type="email" required className="input" />
             </label>
+            <fieldset>
+              <legend className="label">O que a empresa contratou?</legend>
+              <div className="space-y-2">
+                {(
+                  [
+                    ["sistema", "Só o sistema", "Orçamentos, propostas com assinatura e obras. Logo e contato aparecem nas propostas."],
+                    ["site", "Sistema + site da empresa", "Tudo acima, mais o site próprio com simulador de preço e pedido de orçamento direto no sistema."],
+                  ] as const
+                ).map(([v, t, d]) => (
+                  <label key={v} className="flex cursor-pointer gap-3 rounded-lg border border-slate-200 p-3 text-sm has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+                    <input type="radio" name="usage" value={v} defaultChecked={v === "sistema"} className="mt-0.5 h-4 w-4" />
+                    <span>
+                      <span className="block font-medium text-slate-900">{t}</span>
+                      <span className="text-xs text-slate-500">{d}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <span className="mt-1 block text-xs text-slate-500">Dá para ligar ou desligar o site depois, na página da empresa.</span>
+            </fieldset>
             <label className="block">
               <span className="label">Catálogo inicial</span>
               <select name="template" className="input">

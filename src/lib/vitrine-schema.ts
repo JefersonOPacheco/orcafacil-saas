@@ -29,7 +29,7 @@ export const vitrineSchema = z.object({
     .object({
       badge: t(60, "Para empresas de reforma, drywall e construção"),
       title: t(120, "Orçamentos que fecham negócio."),
-      subtitle: t(300, "Site da sua empresa, orçamento com cálculo de materiais pela metragem, proposta com assinatura pelo celular e acompanhamento da obra. Tudo em um só lugar."),
+      subtitle: t(300, "Orçamento com cálculo de materiais pela metragem, proposta com assinatura pelo celular e acompanhamento da obra. E, se quiser, um site próprio para a sua empresa."),
       ctaPrimary: t(40, "Quero conhecer"),
       ctaSecondary: t(40, "Ver site de exemplo"),
     })
@@ -63,7 +63,7 @@ export const vitrineSchema = z.object({
             price: "",
             period: "/mês",
             description: "Para quem trabalha sozinho ou com equipe pequena.",
-            features: ["Site próprio da empresa", "Orçamentos ilimitados", "Proposta com assinatura online", "Até 3 usuários"],
+            features: ["Orçamento com cálculo de material", "Orçamentos ilimitados", "Proposta com assinatura online", "Até 3 usuários"],
             highlight: false,
             cta: "Quero este",
           },
@@ -86,6 +86,7 @@ export const vitrineSchema = z.object({
       show: z.boolean().default(true),
       title: t(80, "Precisa de mais?"),
       items: list(z.object({ name: t(60), price: t(30), description: t(200) }), 6, [
+        { name: "Site próprio da empresa", price: "", description: "Opcional em qualquer plano: site com a sua marca, simulador de preço e pedido de orçamento caindo direto no sistema." },
         { name: "+5 usuários", price: "", description: "Para a equipe crescer sem trocar de plano. Contrate quantos pacotes precisar." },
         { name: "Implantação assistida", price: "", description: "A gente cadastra seus materiais, preços, kits e equipe, e treina o time. Pagamento único." },
       ]),
@@ -96,6 +97,7 @@ export const vitrineSchema = z.object({
     { q: "Meu cliente precisa criar conta para assinar?", a: "Não. Ele recebe um link pelo WhatsApp ou e-mail, vê a proposta com a sua marca e assina com o dedo, na hora." },
     { q: "Consigo usar os meus preços e materiais?", a: "Sim. Você cadastra seus serviços, preços por m² e materiais, ou importa tudo de uma planilha do Excel." },
     { q: "Funciona para outros serviços além de drywall?", a: "Sim. Pintura, gesso, pisos, forros, marcenaria: qualquer serviço cobrado por m², metro ou unidade." },
+    { q: "Preciso ter um site para usar?", a: "Não. O sistema de orçamentos funciona sozinho: a proposta vai com a sua marca pelo WhatsApp ou e-mail. Se quiser, contratamos também um site próprio da sua empresa, com simulador de preço." },
     { q: "Meus dados ficam seguros?", a: "Sim. Os dados de cada empresa ficam separados, as senhas são criptografadas e tudo que é feito no sistema fica registrado." },
     { q: "Tem fidelidade?", a: "Não. Você pode cancelar quando quiser." },
   ]),

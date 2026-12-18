@@ -6,6 +6,7 @@ import { Card, PageHeader, Tabs } from "@/components/ui";
 import { ActionButton, ActionForm, SubmitButton } from "@/components/forms";
 import { ImageUpload } from "@/components/image-upload";
 import { ContentEditor, ThemeEditor } from "@/components/site-editors";
+import { companyPlan } from "@/server/plan";
 import { addPortfolioAction, deletePortfolioAction, slotImageAction, updatePortfolioAction } from "@/actions/site";
 
 export const metadata = { title: "Meu site e marca" };
@@ -15,6 +16,11 @@ const TABS = [
   { key: "textos", label: "Textos do site" },
   { key: "imagens", label: "Imagens e portfólio" },
 ];
+/** Empresa sem site: só o que aparece nas propostas e no painel. */
+const TABS_NO_SITE = [
+  { key: "marca", label: "Marca e cores" },
+  { key: "contato", label: "Contato" },
+];
 
 const img = (id: string | null) => (id ? `/api/assets/${id}` : null);
 
@@ -22,8 +28,42 @@ export default async function SitePage({ searchParams }: { searchParams: Promise
   const ctx = await requireCompany(["OWNER"]);
   const { aba = "marca" } = await searchParams;
   if (aba === "propostas") redirect("/app/empresa");
-  const tab = TABS.some((t) => t.key === aba) ? aba : "marca";
-  const settings = await getSettings(ctx.companyId);
+  const [settings, plan] = await Promise.all([getSettings(ctx.companyId), companyPlan(ctx.companyId)]);
+  const tabs = plan.siteEnabled ? TABS : TABS_NO_SITE;
+  const tab = tabs.some((t) => t.key === aba) ? aba : "marca";
+
+  if (!plan.siteEnabled) {
+    return (
+      <>
+        <PageHeader title="Minha marca" subtitle="Logo, cores e contato aparecem nas propostas, no link de acompanhamento da obra e no painel." />
+        <Tabs current={tab} items={tabs.map((t) => ({ ...t, href: `/app/site?aba=${t.key}` }))} />
+        {tab === "marca" ? (
+          <div className="space-y-6">
+            <Card title="Logo e ícone">
+              <div className="grid gap-6 md:grid-cols-2">
+                <ImageUpload action={slotImageAction} fields={{ slot: "logo" }} currentUrl={img(settings.logoAssetId)} label="Logo" hint="De preferência PNG com fundo transparente. Aparece no painel e nas propostas." aspect="aspect-[3/1]" />
+                <ImageUpload action={slotImageAction} fields={{ slot: "favicon" }} currentUrl={img(settings.faviconAssetId)} label="Ícone do aplicativo" hint="Imagem quadrada." aspect="aspect-square max-w-[140px]" />
+              </div>
+            </Card>
+            <Card title="Cores">
+              <ThemeEditor initial={settings.theme} companyName={ctx.companyName} logoUrl={img(settings.logoAssetId)} />
+            </Card>
+          </div>
+        ) : (
+          <Card title="Contato que aparece nas propostas">
+            <ContentEditor initial={settings.content} only="contact" />
+          </Card>
+        )}
+        <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
+          <strong>Quer um site próprio da sua empresa?</strong> Com a sua marca, simulador de preço e pedido de orçamento caindo direto aqui no sistema.{" "}
+          <Link href="/app/suporte" className="font-semibold underline">
+            Fale com a gente
+          </Link>
+          .
+        </div>
+      </>
+    );
+  }
 
   return (
     <>

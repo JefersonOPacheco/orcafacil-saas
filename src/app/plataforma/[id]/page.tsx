@@ -92,6 +92,13 @@ export default async function CompanyAdminPage({ params }: { params: Promise<{ i
                 </div>
               </div>
             </div>
+            <label className="flex items-start gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+              <input type="checkbox" name="siteEnabled" defaultChecked={c.siteEnabled} className="mt-0.5 h-4 w-4" />
+              <span>
+                <span className="font-medium">Site da empresa contratado</span>
+                <span className="block text-xs text-slate-500">Desligado: só o sistema. O endereço /{c.slug} sai do ar e o menu vira “Minha marca” (logo, cores e contato das propostas).</span>
+              </span>
+            </label>
             <label className="block">
               <span className="label">Observações (só você vê)</span>
               <textarea name="billingNote" defaultValue={c.billingNote} maxLength={1000} className="input min-h-16" placeholder="Ex.: paga por Pix todo dia 10; implantação cobrada à parte." />

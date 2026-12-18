@@ -38,7 +38,10 @@ export default async function PlanPage({ searchParams }: { searchParams: Promise
                 {plan.features[f] ? "✓" : "✕"} {FEATURE_LABEL[f]}
               </li>
             ))}
-            <li className="text-slate-800">✓ Site da empresa, orçamentos ilimitados e proposta com assinatura</li>
+            <li className="text-slate-800">✓ Orçamentos ilimitados e proposta com assinatura</li>
+            <li className={plan.siteEnabled ? "text-slate-800" : "text-slate-400"}>
+              {plan.siteEnabled ? "✓ Site da empresa (opcional contratado)" : "✕ Site da empresa — opcional, contrate quando quiser"}
+            </li>
           </ul>
           {plan.paidUntil && (
             <p className={`mt-5 text-sm ${plan.paidUntil < today ? "font-semibold text-red-600" : "text-slate-500"}`}>

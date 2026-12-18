@@ -27,8 +27,8 @@ export async function saveVitrine(actor: { userId: string }, raw: unknown) {
 /** Site de exemplo existe e está ativo? */
 export async function demoAvailable(slug: string) {
   if (!slug || !process.env.DATABASE_URL) return false;
-  const [c] = await db.select({ status: schema.companies.status }).from(schema.companies).where(eq(schema.companies.slug, slug));
-  return c?.status === "ACTIVE";
+  const [c] = await db.select({ status: schema.companies.status, siteEnabled: schema.companies.siteEnabled }).from(schema.companies).where(eq(schema.companies.slug, slug));
+  return c?.status === "ACTIVE" && c.siteEnabled;
 }
 
 export const leadSchema = z.object({

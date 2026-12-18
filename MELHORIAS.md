@@ -24,6 +24,7 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
 ## Feito em 18/12/2026
+- Site da empresa virou opcional: cadastro pergunta "Só o sistema" ou "Sistema + site"; sem site, o menu vira "Minha marca" e o endereço público sai do ar; página de vendas apresenta o site como opcional ("Precisa de mais?" e dúvida "Preciso ter um site?").
 - Materiais com "atualizado em dd/mm" e aviso de preço antigo (mais de 30 dias) no catálogo e no orçamento; salvar ou importar a planilha marca o preço como conferido.
 - Botão "Pedir cotação" no orçamento: lista de materiais e quantidades (sem preços) para a loja, pelo WhatsApp da loja cadastrada em Configurações › Materiais e frete.
 - Catálogo padrão de drywall revisado com pesquisa de SP (docs/PESQUISA-DRYWALL.md): nomes mais simples, novos serviços (sanca, cortineiro, nicho), kits novos e preços/consumos ajustados; botão "Completar com o catálogo padrão" para empresas existentes (não muda preços nem nomes).

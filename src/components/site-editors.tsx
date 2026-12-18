@@ -251,10 +251,26 @@ function ObjList<T extends Record<string, string>>({
   );
 }
 
-export function ContentEditor({ initial }: { initial: SiteContent }) {
+export function ContentEditor({ initial, only }: { initial: SiteContent; only?: "contact" }) {
   const [c, setC] = useState<SiteContent>(initial);
   const { msg, pending, save } = useSaver(saveContentAction);
   const up = <K extends keyof SiteContent>(k: K, patch: Partial<SiteContent[K]>) => setC({ ...c, [k]: { ...c[k], ...patch } });
+
+  if (only === "contact") {
+    return (
+      <div className="space-y-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextIn label="Telefone" value={c.contact.phone} onChange={(v) => up("contact", { phone: applyMask("phone", v) })} />
+          <TextIn label="WhatsApp (com DDD)" value={c.contact.whatsapp} onChange={(v) => up("contact", { whatsapp: applyMask("phone", v) })} hint="O cliente chama a empresa por aqui na proposta." />
+          <TextIn label="E-mail" value={c.contact.email} onChange={(v) => up("contact", { email: v })} />
+          <TextIn label="Horário de atendimento" value={c.contact.hours} onChange={(v) => up("contact", { hours: v })} />
+          <TextIn label="Endereço" value={c.contact.address} onChange={(v) => up("contact", { address: v })} />
+          <TextIn label="Cidade / região atendida" value={c.contact.city} onChange={(v) => up("contact", { city: v })} />
+        </div>
+        <SaveBar pending={pending} msg={msg} onSave={() => save(c)} label="Salvar contato" />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">

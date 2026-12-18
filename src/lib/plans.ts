@@ -10,7 +10,7 @@ export const PLANS: Record<PlanKey, { label: string; users: number | null; featu
     label: "Essencial",
     users: 3,
     features: { managers: false, projects: false, performance: false },
-    summary: "Site, orçamentos ilimitados e proposta com assinatura. Até 3 usuários.",
+    summary: "Orçamentos ilimitados com cálculo de material e proposta com assinatura. Até 3 usuários.",
   },
   PROFISSIONAL: {
     label: "Profissional",

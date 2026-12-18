@@ -85,6 +85,13 @@
       "when": 1797619300001,
       "tag": "0011_preco_atualizado",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797620847160,
+      "tag": "0012_site_opcional",
+      "breakpoints": true
     }
   ]
 }

@@ -73,7 +73,7 @@ export function MobileNav({
   items: NavItem[];
   userName: string;
   roleLabel: string;
-  siteHref: string;
+  siteHref?: string;
   logout: () => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
@@ -127,9 +127,11 @@ export function MobileNav({
               </div>
             </div>
             <div className="flex gap-2 border-t border-slate-100 p-3">
-              <a href={siteHref} target="_blank" rel="noopener" className="btn-secondary flex-1">
-                Ver site
-              </a>
+              {siteHref && (
+                <a href={siteHref} target="_blank" rel="noopener" className="btn-secondary flex-1">
+                  Ver site
+                </a>
+              )}
               <form action={logout} className="flex-1">
                 <button className="btn-ghost w-full text-red-600">Sair</button>
               </form>

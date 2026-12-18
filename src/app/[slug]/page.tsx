@@ -16,7 +16,7 @@ type Props = { params: Promise<{ slug: string }> };
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const site = await getPublicSite(slug);
-  if (!site) return { title: "Página não encontrada" };
+  if (!site || !site.company.siteEnabled) return { title: "Página não encontrada" };
   const { content } = site.settings;
   const title = content.seo.title || site.company.name;
   const description = content.seo.description || content.hero.subtitle;
@@ -70,7 +70,8 @@ function WaIcon({ className = "h-5 w-5" }: { className?: string }) {
 export default async function CompanySite({ params }: Props) {
   const { slug } = await params;
   const site = await getPublicSite(slug);
-  if (!site) notFound();
+  // Empresa que contratou só o sistema não tem site público.
+  if (!site || !site.company.siteEnabled) notFound();
   const { company, settings, services, portfolio } = site;
   const { content: c, theme } = settings;
   const wa = waLink(c.contact.whatsapp, `Olá! Vi o site da ${company.name} e gostaria de um orçamento.`);

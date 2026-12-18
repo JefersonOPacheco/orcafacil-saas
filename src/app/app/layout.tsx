@@ -49,7 +49,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/app/catalogo", label: "Serviços e materiais", icon: "box" },
       { href: "/app/equipe", label: "Equipe", icon: "team" },
       { href: "/app/empresa", label: "Configurações da empresa", icon: "gear" },
-      { href: "/app/site", label: "Meu site e marca", icon: "site" },
+      { href: "/app/site", label: plan.siteEnabled ? "Meu site e marca" : "Minha marca", icon: "site" },
     );
   }
   if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" });
@@ -75,7 +75,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             )}
           </Link>
           <div className="lg:hidden">
-            <MobileNav items={items} userName={ctx.user.name} roleLabel={ROLE_LABEL[ctx.role]} siteHref={`/${ctx.companySlug}`} logout={logoutAction} />
+            <MobileNav items={items} userName={ctx.user.name} roleLabel={ROLE_LABEL[ctx.role]} siteHref={plan.siteEnabled ? `/${ctx.companySlug}` : undefined} logout={logoutAction} />
           </div>
         </div>
         <div className="hidden flex-1 overflow-y-auto px-3 lg:block">
@@ -88,9 +88,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="truncate text-sm font-medium">{ctx.user.name}</div>
           <div className="text-xs text-slate-500">{ROLE_LABEL[ctx.role]}</div>
           <div className="mt-3 flex items-center gap-2">
-            <Link href={`/${ctx.companySlug}`} target="_blank" className="btn-secondary btn-sm flex-1">
-              Ver site
-            </Link>
+            {plan.siteEnabled ? (
+              <Link href={`/${ctx.companySlug}`} target="_blank" className="btn-secondary btn-sm flex-1">
+                Ver site
+              </Link>
+            ) : (
+              <span className="flex-1" />
+            )}
             <form action={logoutAction}>
               <button className="btn-ghost btn-sm">Sair</button>
             </form>

@@ -46,18 +46,10 @@ function Phone({ src, alt, className = "", eager = false }: { src: string; alt: 
 
 const FEATURES = [
   {
-    tag: "Site da empresa",
-    title: "Seu site pronto no mesmo dia",
-    text: "Logo, cores, textos, fotos, serviços com preço e botão de WhatsApp. Tudo editável pelo painel, sem programador. O pedido de orçamento do site cai direto no sistema.",
-    bullets: ["Funciona no celular e aparece no Google", "Pedido de orçamento vai direto para a equipe", "Endereço próprio: seusite.com.br/sua-empresa"],
-    desktop: "/vitrine/site.webp",
-    phone: "/vitrine/site-celular.webp",
-  },
-  {
     tag: "Orçamento",
     title: "Orçamento certo de primeira",
     text: "Escolha o serviço, digite a metragem e aplique um kit: o sistema calcula placas, perfis, parafusos e massa com a perda e a embalagem de compra. Sem esquecer material, sem conta errada.",
-    bullets: ["Preço único: o do site é o do orçamento", "Kits de materiais prontos e editáveis", "Desconto com limite para cada pessoa"],
+    bullets: ["Proposta com a sua marca, logo e cores", "Kits de materiais prontos e editáveis", "Desconto com limite para cada pessoa"],
     desktop: "/vitrine/editor.webp",
   },
   {
@@ -81,6 +73,14 @@ const FEATURES = [
     text: "Assim que o cliente assina, a obra é criada com as etapas do serviço. A equipe marca o que já foi feito e todo mundo acompanha o andamento.",
     bullets: ["Etapas padrão por serviço", "Responsável, datas e progresso", "Cancelamento sempre com justificativa"],
     desktop: "/vitrine/obras.webp",
+  },
+  {
+    tag: "Opcional · site da empresa",
+    title: "Quer um site também? Fica pronto no mesmo dia",
+    text: "Para quem quer atrair mais clientes: site com a sua marca, serviços com preço, fotos dos trabalhos e botão de WhatsApp. Tudo editável pelo painel, sem programador, e o pedido de orçamento cai direto no sistema.",
+    bullets: ["Simulador: o visitante digita a metragem e vê o preço", "Funciona no celular e aparece no Google", "Contrate junto ou depois, em qualquer plano"],
+    desktop: "/vitrine/site.webp",
+    phone: "/vitrine/site-celular.webp",
   },
 ];
 
@@ -265,7 +265,7 @@ export default async function Home() {
           <ol className="mt-12 grid gap-8 md:grid-cols-3">
             {[
               ["Conversa rápida", "Você conta como trabalha e a gente mostra o sistema com os seus serviços."],
-              ["A gente configura com você", "Logo, cores, preços, materiais e equipe. Seu site fica no ar no mesmo dia."],
+              ["A gente configura com você", "Logo, cores, preços, materiais e equipe. Se contratar o site, ele já sai no ar."],
               ["Mande a primeira proposta", "Monte o orçamento, envie o link e veja o cliente assinar pelo celular."],
             ].map(([t, d], i) => (
               <li key={t} className="rounded-2xl bg-white/5 p-6 ring-1 ring-white/10">

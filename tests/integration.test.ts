@@ -49,7 +49,7 @@ async function ownerCtx(companyId: string, slug: string) {
 beforeAll(async () => {
   await resetDb();
   const [admin] = await db.insert(schema.users).values({ email: "root@x.com", name: "Root", passwordHash: "x", isPlatformAdmin: true }).returning();
-  const a = await createCompany({ userId: admin.id }, { name: "Empresa A", slug: "empresa-a", ownerName: "Dono A", ownerEmail: "dono@a.com" });
+  const a = await createCompany({ userId: admin.id }, { name: "Empresa A", slug: "empresa-a", ownerName: "Dono A", ownerEmail: "dono@a.com", siteEnabled: true });
   const b = await createCompany({ userId: admin.id }, { name: "Empresa B", slug: "empresa-b", ownerName: "Dono B", ownerEmail: "dono@b.com" });
   expect(a.password).toBeTruthy();
   const ownerA = await ownerCtx(a.companyId, "empresa-a");
@@ -421,7 +421,7 @@ describe("visualização da proposta e vencimentos", () => {
 describe("primeiros passos", () => {
   it("mostra o que falta para a empresa", async () => {
     const steps = await getOnboarding(B.owner.companyId);
-    expect(steps.length).toBe(7);
+    expect(steps.length).toBe(6); // empresa B não tem site: sem o passo das fotos
     expect(steps.find((s) => s.key === "logo")!.done).toBe(false);
     const stepsA = await getOnboarding(A.owner.companyId);
     expect(stepsA.find((s) => s.key === "equipe")!.done).toBe(true);
@@ -812,5 +812,20 @@ describe("catálogo padrão de drywall", () => {
     await saveMaterial(B.owner, { ...m, price: undefined });
     const [r] = await db.select().from(schema.materials).where(eq(schema.materials.id, m.id));
     expect(Date.now() - r.priceUpdatedAt.getTime()).toBeLessThan(60_000);
+  });
+});
+
+describe("empresa só com o sistema (sem site)", () => {
+  it("nasce sem site por padrão, sem fotos nos primeiros passos, e o site pode ser ligado depois", async () => {
+    const [admin] = await db.select().from(schema.users).where(eq(schema.users.isPlatformAdmin, true));
+    const { createCompany, updateBilling } = await import("@/server/platform");
+    const { companyPlan } = await import("@/server/plan");
+    const { getOnboarding } = await import("@/server/onboarding");
+    const { companyId } = await createCompany({ userId: admin.id }, { name: "Só Sistema", slug: "so-sistema", ownerName: "Dono S", ownerEmail: "dono@s.com" });
+    expect((await companyPlan(companyId)).siteEnabled).toBe(false);
+    expect((await getOnboarding(companyId)).some((s) => s.key === "fotos")).toBe(false);
+    await updateBilling({ userId: admin.id }, companyId, { plan: "ESSENCIAL", extraUsers: 0, paidUntil: "", billingNote: "", siteEnabled: true });
+    expect((await companyPlan(companyId)).siteEnabled).toBe(true);
+    expect((await getOnboarding(companyId)).some((s) => s.key === "fotos")).toBe(true);
   });
 });

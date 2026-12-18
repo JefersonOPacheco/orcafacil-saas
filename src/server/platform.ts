@@ -42,6 +42,7 @@ export async function listCompanies() {
       plan: schema.companies.plan,
       extraUsers: schema.companies.extraUsers,
       paidUntil: schema.companies.paidUntil,
+      siteEnabled: schema.companies.siteEnabled,
       createdAt: schema.companies.createdAt,
       users: sql<number>`(select count(*) from memberships m where m.company_id = "companies"."id" and m.active)::int`,
       budgets: sql<number>`(select count(*) from budgets b where b.company_id = "companies"."id")::int`,
@@ -58,6 +59,7 @@ const createSchema = z.object({
   ownerName: z.string().trim().min(2, "Informe o nome do responsável").max(100),
   ownerEmail: z.string().trim().toLowerCase().email("E-mail inválido").max(120),
   template: z.enum(["drywall", "vazio"]).default("drywall"),
+  siteEnabled: z.boolean().default(false),
 });
 
 export async function createCompany(actor: { userId: string }, raw: unknown) {
@@ -68,7 +70,7 @@ export async function createCompany(actor: { userId: string }, raw: unknown) {
   const password = existingUser ? null : tempPassword();
 
   const companyId = await db.transaction(async (tx) => {
-    const [c] = await tx.insert(schema.companies).values({ name: input.name, slug: input.slug }).returning({ id: schema.companies.id });
+    const [c] = await tx.insert(schema.companies).values({ name: input.name, slug: input.slug, siteEnabled: input.siteEnabled }).returning({ id: schema.companies.id });
     await tx.insert(schema.companySettings).values({
       companyId: c.id,
       content: { seo: { title: input.name } },
@@ -114,6 +116,7 @@ const billingSchema = z.object({
   extraUsers: z.coerce.number().int().min(0).max(1000).default(0),
   paidUntil: z.union([z.literal(""), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)]).transform((v) => v || null),
   billingNote: z.string().trim().max(1000).default(""),
+  siteEnabled: z.boolean().default(false),
 });
 
 /** Plano, usuários extras e cobrança manual (até integrar um meio de pagamento). */

@@ -147,7 +147,7 @@ export async function quoteRequestAction(slug: string, _: unknown, fd: FormData)
     // Campo invisível: robôs preenchem, pessoas não.
     if (String(fd.get("website") ?? "")) return;
     const site = await getPublicSite(slug);
-    if (!site) throw new ActionError("Empresa não encontrada.");
+    if (!site || !site.company.siteEnabled) throw new ActionError("Empresa não encontrada.");
     const ip = await getClientIp();
     if (!(await rateLimit(`quote:${site.company.id}:${ip}`, 5, 3600))) {
       throw new ActionError("Você já enviou vários pedidos. Tente novamente mais tarde ou chame no WhatsApp.");
