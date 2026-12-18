@@ -10,6 +10,7 @@ import { ROLE_LABEL } from "@/lib/budget-status";
 import { MobileNav, SidebarNav, type NavItem } from "@/components/app-nav";
 import { collaboratorPerms } from "@/server/permissions";
 import { companyPlan } from "@/server/plan";
+import { RefreshOnFocus } from "@/components/refresh-on-focus";
 import { unreadForCompany } from "@/server/support";
 import { logoutAction } from "@/actions/auth";
 
@@ -59,6 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   return (
     <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen lg:flex">
+      <RefreshOnFocus />
       <aside className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-b-0 lg:border-r">
         <div className="flex h-14 items-center justify-between gap-2 px-4 lg:h-auto lg:py-4">
           <Link href="/app" className="flex min-w-0 items-center gap-2">
