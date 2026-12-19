@@ -18,3 +18,14 @@ describe("preço antigo e pedido de cotação", () => {
     expect(whatsappLink("oi")).toBe("https://wa.me/?text=oi");
   });
 });
+
+import { formatPersonName } from "@/lib/br";
+describe("nomes de pessoas", () => {
+  it("primeira letra maiúscula, menos da/de/do/dos/e", () => {
+    expect(formatPersonName("  joão   DA silva ")).toBe("João da Silva");
+    expect(formatPersonName("MARIA DOS SANTOS E SOUZA")).toBe("Maria dos Santos e Souza");
+    expect(formatPersonName("ana-maria d'ávila")).toBe("Ana-Maria d'Ávila");
+    expect(formatPersonName("ítalo é")).toBe("Ítalo É");
+    expect(formatPersonName("de souza")).toBe("De Souza");
+  });
+});

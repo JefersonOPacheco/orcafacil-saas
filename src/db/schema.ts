@@ -689,3 +689,9 @@ export const supportMessages = pgTable(
   },
   (t) => [index("support_messages_ticket_idx").on(t.ticketId)],
 );
+
+/** Correções de dados já aplicadas (scripts/migrate.mjs roda cada uma uma vez só). */
+export const dataFixes = pgTable("data_fixes", {
+  name: text("name").primaryKey(),
+  appliedAt: timestamp("applied_at", { withTimezone: true }).notNull().defaultNow(),
+});

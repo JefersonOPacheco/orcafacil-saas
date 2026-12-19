@@ -1,4 +1,5 @@
 import "server-only";
+import { formatPersonName } from "@/lib/br";
 import { desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -56,7 +57,7 @@ export async function listCompanies() {
 const createSchema = z.object({
   name: z.string().trim().min(2, "Informe o nome da empresa").max(80),
   slug: slugSchema,
-  ownerName: z.string().trim().min(2, "Informe o nome do responsável").max(100),
+  ownerName: z.string().trim().min(2, "Informe o nome do responsável").max(100).transform(formatPersonName),
   ownerEmail: z.string().trim().toLowerCase().email("E-mail inválido").max(120),
   template: z.enum(["drywall", "vazio"]).default("drywall"),
   siteEnabled: z.boolean().default(false),

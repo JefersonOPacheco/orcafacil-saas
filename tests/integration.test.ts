@@ -77,7 +77,7 @@ async function draftFor(ctx: CompanyCtx, area = 40) {
   const services = await listServices(ctx.companyId);
   const svc = services.find((s) => s.name.startsWith("Parede"))!;
   const kits = await listKits(ctx.companyId);
-  const kit = kits.find((k) => k.name.startsWith("Parede simples"))!;
+  const kit = kits.find((k) => k.name === "Parede de drywall — simples 48 mm")!;
   const items = expandKit(area, kit.rules);
   return saveBudget(ctx, { ...SCHED,
     newClient: { name: "Cliente Teste", email: "cli@teste.com", phone: "11999990000" },
@@ -92,7 +92,7 @@ describe("catálogo inicial", () => {
   it("cria serviços, materiais e kits com quantidades proporcionais à área", async () => {
     const kits = await listKits(A.owner.companyId);
     expect(kits.length).toBe(9);
-    const kit = kits.find((k) => k.name.startsWith("Parede simples"))!;
+    const kit = kits.find((k) => k.name === "Parede de drywall — simples 48 mm")!;
     const placas = expandKit(40, kit.rules).find((i) => i.name.startsWith("Placa"))!;
     expect(placas.quantity).toBe(39); // 40 m² × 2 faces × 1,05 ÷ 2,16
     const placas100 = expandKit(100, kit.rules).find((i) => i.name.startsWith("Placa"))!;
@@ -446,7 +446,7 @@ describe("material por conta do cliente", () => {
   it("lista fica fora do total e o modo vai para a proposta", async () => {
     const services = await listServices(A.owner.companyId);
     const svc = services.find((s) => s.name.startsWith("Parede"))!;
-    const kit = (await listKits(A.owner.companyId)).find((k) => k.name.startsWith("Parede simples"))!;
+    const kit = (await listKits(A.owner.companyId)).find((k) => k.name === "Parede de drywall — simples 48 mm")!;
     const items = expandKit(20, kit.rules);
     const { id } = await saveBudget(A.owner, { ...SCHED, newClient: { name: "Compra Material" }, serviceId: svc.id, quantity: 20, items, materialsMode: "CLIENT", materialsShowPrices: false });
     const bud = await getBudget(A.owner, id);
@@ -531,7 +531,7 @@ describe("margem, frete, prazo e agenda", () => {
     await saveBusiness(A.owner, { ...cur, materialsMarkupPercent: 20, freightPerKm: 2.5, freightRoundTrip: true, maxConcurrentProjects: 1, address: { zip: "01310-100", number: "1000" } });
     const services = await listServices(A.owner.companyId);
     const svc = services.find((s) => s.name.startsWith("Parede"))!;
-    const kit = (await listKits(A.owner.companyId)).find((k) => k.name.startsWith("Parede simples"))!;
+    const kit = (await listKits(A.owner.companyId)).find((k) => k.name === "Parede de drywall — simples 48 mm")!;
     const items = expandKit(10, kit.rules);
     const costTotal = items.reduce((s, i) => s + Math.round(i.quantity * i.unitPriceCents), 0);
     // sem prazo: salva, mas não envia

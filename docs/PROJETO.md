@@ -153,6 +153,9 @@ CPF/CNPJ/telefone/CEP com máscara e validação; exportação Excel/CSV; import
 - Excluir orçamento apaga a obra junto, com histórico só para o administrador.
 - Materiais: preços vêm da loja da empresa (Obramax no caso do dono). Sem integração automática por enquanto: planilha + aviso de preço antigo (30 dias) + botão "Pedir cotação". Integração só com parceria formal com a loja.
 - Catálogo padrão de drywall: preço do serviço = só mão de obra; material pelos kits com margem. Valores de referência de SP em `docs/PESQUISA-DRYWALL.md`.
+- **Nomes de pessoas padronizados** (clientes, equipe, responsável, quem assina, interessados): primeira letra maiúscula, "da/de/do/dos/e" minúsculos (`formatPersonName` em src/lib/br.ts). Nomes de empresa, serviço e material ficam como digitados.
+- **Kits com o nome do serviço**: "Parede de drywall — simples 48 mm", "Sanca de drywall"… Na montagem do orçamento aparece só a variação ("Simples 48 mm") embaixo de "Para Parede de drywall". Lista de kits na ordem dos serviços, com custo por m², metro ou unidade.
+- **Correções de dados únicas**: `scripts/data-fixes.mjs` roda depois das migrações no build e anota em `data_fixes` (nunca roda duas vezes).
 - **Topo do painel** (ideia do SuperPortal VR, visual limpo): topo branco com linha fina na cor do OrçaFácil, logo, busca (/app/busca: orçamentos, clientes e obras que a pessoa pode ver), quadro da empresa (nome + CNPJ + "Trocar" se tiver mais de uma), ajuda (suporte) e menu da pessoa (Minha conta, Ver site, Plataforma, Sair). Menu lateral recolhível (só ícones; lembra a escolha no navegador). Logo da empresa fica no alto do menu lateral.
 - **Login único com a marca da plataforma**: todos entram em /login (logo, cor e nome do OrçaFácil, definidos em /plataforma/vitrine › Sua marca) e caem na própria empresa; quem está em mais de uma empresa escolhe em /escolher-empresa ("Trocar de empresa" no menu). App instalado no celular = OrçaFácil. Marca de cada empresa: painel dela, propostas, acompanhamento da obra e site. Rodapé do painel: "Feito com OrçaFácil". Os sites das empresas continuam com endereços próprios (/slug).
 - **Site é opcional** (vendido à parte, em qualquer plano). Empresa nova nasce "Só o sistema" (escolha no cadastro em /plataforma; liga/desliga depois em /plataforma/[id] › Plano e cobrança). Sem site: /slug dá 404, sem pedido pelo site, menu "Minha marca" (logo, cores e contato das propostas), sem "Ver site". Empresas antigas ficaram com site.
@@ -206,6 +209,7 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
 - Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.
 - Apresentações (completa e resumida) e resumo escrito do sistema para compartilhar.
+- Nomes de pessoas formatados (inclusive os já gravados) e kits renomeados com o nome do serviço (correção de dados única, migração 0014).
 - Novo topo do painel (marca do OrçaFácil, busca, empresa com "Trocar", menu da pessoa) e menu lateral recolhível; página de busca.
 - Login único com a marca do OrçaFácil (logo enviado na Página de vendas), escolha de empresa para quem está em mais de uma, app instalado com a marca da plataforma (migração 0013).
 - Site opcional: cadastro pergunta "Só o sistema" ou "Sistema + site" (padrão: só o sistema); página de vendas fala do site como opcional (migração 0012).

@@ -157,39 +157,43 @@ const FORRO_COMUM: Rule[] = [
 
 const KITS: { name: string; description: string; service: string; rules: Rule[]; aliases?: string[] }[] = [
   {
-    name: "Parede simples 48 mm",
+    name: "Parede de drywall — simples 48 mm",
+    aliases: ["Parede simples 48 mm"],
     description: "Estrutura 48 mm, placa comum nas duas faces, montantes a cada 60 cm.",
     service: "divisoria",
     rules: [["placa_st", 2, 5], ["guia48", 0.8, 5], ["montante48", 1.8, 10], ...PAREDE_COMUM],
   },
   {
-    name: "Parede acústica 70 mm com lã de vidro",
+    name: "Parede de drywall — acústica com lã de vidro",
+    aliases: ["Parede acústica 70 mm com lã de vidro"],
     description: "Estrutura 70 mm, placa comum nas duas faces e lã de vidro 50 mm.",
     service: "divisoria",
     rules: [["placa_st", 2, 5], ["guia70", 0.8, 5], ["montante70", 1.8, 10], ["la50", 1, 5], ...PAREDE_COMUM],
   },
   {
-    name: "Parede para banheiro e cozinha (placa verde)",
+    name: "Parede de drywall — banheiro e cozinha (placa verde)",
     description: "Estrutura 70 mm e placa resistente à umidade nas duas faces.",
     service: "divisoria",
-    aliases: ["Parede para área úmida"],
+    aliases: ["Parede para área úmida", "Parede para banheiro e cozinha (placa verde)"],
     rules: [["placa_ru", 2, 5], ["guia70", 0.8, 5], ["montante70", 1.8, 10], ...PAREDE_COMUM],
   },
   {
-    name: "Forro liso com cantoneira",
+    name: "Forro de drywall (teto rebaixado) — liso",
     description: "Perfis F530 a cada 60 cm, cantoneira no perímetro e placa comum.",
     service: "forro",
-    aliases: ["Forro estruturado F530"],
+    aliases: ["Forro estruturado F530", "Forro liso com cantoneira"],
     rules: [...FORRO_COMUM, ["cantoneira", 0.6, 10]],
   },
   {
-    name: "Forro com tabica (efeito flutuante)",
+    name: "Forro de drywall (teto rebaixado) — com tabica (efeito flutuante)",
+    aliases: ["Forro com tabica (efeito flutuante)"],
     description: "Igual ao forro liso, com tabica no perímetro (fresta de sombra junto à parede).",
     service: "forro",
     rules: [...FORRO_COMUM, ["tabica", 0.6, 10]],
   },
   {
-    name: "Sanca (por metro)",
+    name: "Sanca de drywall",
+    aliases: ["Sanca (por metro)"],
     description: "Sanca de até 60 cm de largura, com cantoneira de proteção na quina.",
     service: "sanca",
     rules: [
@@ -206,7 +210,8 @@ const KITS: { name: string; description: string; service: string; rules: Rule[];
     ],
   },
   {
-    name: "Cortineiro (por metro)",
+    name: "Cortineiro de drywall",
+    aliases: ["Cortineiro (por metro)"],
     description: "Cortineiro de 15 a 20 cm junto à janela.",
     service: "cortineiro",
     rules: [
@@ -221,7 +226,8 @@ const KITS: { name: string; description: string; service: string; rules: Rule[];
     ],
   },
   {
-    name: "Revestimento com perfil ômega",
+    name: "Revestimento de parede em drywall",
+    aliases: ["Revestimento com perfil ômega"],
     description: "Placa comum sobre perfis ômega fixados na alvenaria.",
     service: "revestimento",
     rules: [
@@ -234,7 +240,8 @@ const KITS: { name: string; description: string; service: string; rules: Rule[];
     ],
   },
   {
-    name: "Nicho (por unidade, até 60 × 40 cm)",
+    name: "Nicho de drywall",
+    aliases: ["Nicho (por unidade, até 60 × 40 cm)"],
     description: "Requadro em perfil 48 mm, placa e cantoneira nas quinas.",
     service: "nicho",
     rules: [
@@ -330,6 +337,8 @@ export const applyDrywallTemplate = syncDrywallTemplate;
 export const DRYWALL_TEMPLATE_SUMMARY = {
   services: SERVICES.map((s) => s.name),
   kits: KITS.map((k) => k.name),
+  /** Nome novo de cada kit padrão, a partir dos nomes antigos (usado na correção de dados). */
+  kitRenames: KITS.flatMap((k) => (k.aliases ?? []).map((old) => [old, k.name, k.description] as const)),
   aliasesOf: (name: string) => SERVICES.find((s) => s.name === name)?.aliases ?? [],
 };
 

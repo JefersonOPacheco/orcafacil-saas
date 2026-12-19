@@ -1,4 +1,5 @@
 import "server-only";
+import { formatPersonName } from "@/lib/br";
 import { and, asc, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { cepOptional, documentOptional, phoneOptional } from "@/lib/br-fields";
@@ -43,7 +44,7 @@ export async function getClient(ctx: CompanyCtx, id: string) {
 
 const clientSchema = z.object({
   id: z.string().uuid().optional(),
-  name: z.string().trim().min(2, "Informe o nome").max(120),
+  name: z.string().trim().min(2, "Informe o nome").max(120).transform(formatPersonName),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
   phone: phoneOptional,
   document: documentOptional,

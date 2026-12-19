@@ -1,4 +1,5 @@
 import "server-only";
+import { formatPersonName } from "@/lib/br";
 import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
@@ -272,7 +273,7 @@ const addressSchema = z
   .default({});
 
 export const clientInputSchema = z.object({
-  name: z.string().trim().min(2, "Informe o nome do cliente").max(120),
+  name: z.string().trim().min(2, "Informe o nome do cliente").max(120).transform(formatPersonName),
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
   phone: phoneOptional,
   document: documentOptional,
@@ -843,7 +844,7 @@ export async function getPublicBudget(token: string) {
 }
 
 const signSchema = z.object({
-  name: z.string().trim().min(3, "Digite seu nome completo").max(120),
+  name: z.string().trim().min(3, "Digite seu nome completo").max(120).transform(formatPersonName),
   document: documentOptional,
   signature: z
     .string()
@@ -961,7 +962,7 @@ export async function createProjectFromBudget(tx: Tx, row: typeof b.$inferSelect
 /* ------------------------------------------------------------------ */
 
 export const publicRequestSchema = z.object({
-  name: z.string().trim().min(2, "Informe seu nome").max(120),
+  name: z.string().trim().min(2, "Informe seu nome").max(120).transform(formatPersonName),
   phone: phoneRequired,
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),
   serviceId: z.string().uuid().nullable().optional(),

@@ -1,4 +1,5 @@
 import "server-only";
+import { formatPersonName } from "@/lib/br";
 import { cache } from "react";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -32,7 +33,7 @@ export async function demoAvailable(slug: string) {
 }
 
 export const leadSchema = z.object({
-  name: z.string().trim().min(2, "Informe seu nome").max(100),
+  name: z.string().trim().min(2, "Informe seu nome").max(100).transform(formatPersonName),
   company: z.string().trim().max(100).default(""),
   phone: phoneRequired,
   email: z.union([z.literal(""), z.string().trim().toLowerCase().email("E-mail inválido").max(120)]).default(""),

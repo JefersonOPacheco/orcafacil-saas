@@ -1,4 +1,5 @@
 import "server-only";
+import { formatPersonName } from "@/lib/br";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db, schema } from "@/db";
@@ -48,7 +49,7 @@ const dateField = z
   .transform((v) => v || null);
 
 const memberSchema = z.object({
-  name: z.string().trim().min(2, "Informe o nome").max(100),
+  name: z.string().trim().min(2, "Informe o nome").max(100).transform(formatPersonName),
   email: z.string().trim().toLowerCase().email("E-mail inválido").max(120),
   role: z.enum(["OWNER", "MANAGER", "COLLABORATOR"]),
   managerUserId: z.string().uuid().nullable().optional(),
@@ -176,7 +177,7 @@ export async function createMember(ctx: CompanyCtx, raw: unknown) {
 }
 
 const updateSchema = z.object({
-  name: z.string().trim().min(2).max(100),
+  name: z.string().trim().min(2).max(100).transform(formatPersonName),
   role: z.enum(["OWNER", "MANAGER", "COLLABORATOR"]),
   managerUserId: z.string().uuid().nullable().optional(),
   departmentId: z.string().uuid().nullable().optional(),

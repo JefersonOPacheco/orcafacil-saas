@@ -99,3 +99,24 @@ export function maskCep(v: string) {
 }
 
 export const formatCep = (v: string | null | undefined) => (onlyDigits(v).length === 8 ? maskCep(v ?? "") : (v ?? "").trim());
+
+const LOWER_WORDS = new Set(["da", "de", "do", "das", "dos", "e", "di", "du", "del", "della", "van", "von", "y"]);
+
+/**
+ * Nome de pessoa padronizado: "joão DA silva" → "João da Silva".
+ * Tira espaços sobrando e deixa a primeira letra de cada palavra maiúscula (menos da, de, do, dos, e…).
+ * Também cuida de nomes compostos com hífen e apóstrofo ("ana-maria", "d'ávila").
+ */
+export function formatPersonName(raw: string) {
+  const words = raw.trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR").split(" ");
+  const cap = (w: string) => w.replace(/(^|[-'’])(\p{L})/gu, (_, sep: string, ch: string) => sep + ch.toLocaleUpperCase("pt-BR"));
+  return words
+    .map((w, i) => {
+      if (!w) return w;
+      if (i > 0 && LOWER_WORDS.has(w)) return w;
+      // d'ávila → d'Ávila
+      if (/^d['’]\p{L}/u.test(w)) return "d" + w[1] + w.charAt(2).toLocaleUpperCase("pt-BR") + w.slice(3);
+      return cap(w);
+    })
+    .join(" ");
+}

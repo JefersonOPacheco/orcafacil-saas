@@ -2,6 +2,7 @@
 import pg from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { runDataFixes } from "./data-fixes.mjs";
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -17,6 +18,7 @@ const local = /localhost|127\.0\.0\.1|host=\/tmp/.test(url);
 const pool = new pg.Pool({ connectionString: url, max: 1, ssl: local ? undefined : { rejectUnauthorized: true } });
 try {
   await migrate(drizzle(pool), { migrationsFolder: "drizzle" });
+  await runDataFixes(pool);
   console.log("[migrate] banco atualizado.");
 } finally {
   await pool.end();

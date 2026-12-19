@@ -24,6 +24,10 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 ## Decisão sobre o teste grátis
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
+## Feito em 19/12/2026
+- Nomes de pessoas sempre com a primeira letra maiúscula (novos e os já cadastrados).
+- Kits com o nome do serviço na frente; custo do kit na unidade certa (m², metro ou unidade).
+
 ## Feito em 18/12/2026
 - Topo do painel no estilo portal: marca do OrçaFácil, busca geral (orçamentos, clientes e obras), empresa com CNPJ e "Trocar", ajuda e menu da pessoa; menu lateral recolhível.
 - Login único com a marca do OrçaFácil (logo e cor em Plataforma › Página de vendas › Sua marca); cada pessoa entra direto na sua empresa; quem está em mais de uma escolhe ao entrar e troca pelo menu; app do celular com a marca da plataforma.
