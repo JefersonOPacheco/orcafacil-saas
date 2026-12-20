@@ -52,7 +52,7 @@ export const vitrineSchema = z.object({
       show: z.boolean().default(true),
       title: t(80, "Planos"),
       subtitle: t(200, "Comece pequeno e cresça. Sem fidelidade, sem taxa de instalação."),
-      note: t(200, "Valores mensais por empresa. Treinamento e ajuda para configurar inclusos."),
+      note: t(200, "Valores mensais por empresa, sem fidelidade. Pagando o ano à vista, 2 meses grátis."),
       items: list(
         z.object({
           name: t(40),
@@ -67,7 +67,7 @@ export const vitrineSchema = z.object({
         [
           {
             name: "Essencial",
-            price: "",
+            price: "97",
             period: "/mês",
             description: "Para quem trabalha sozinho ou com equipe pequena.",
             features: ["Orçamento com cálculo de material", "Orçamentos ilimitados", "Proposta com assinatura online", "Até 3 usuários"],
@@ -76,7 +76,7 @@ export const vitrineSchema = z.object({
           },
           {
             name: "Profissional",
-            price: "",
+            price: "197",
             period: "/mês",
             description: "Para empresas com equipe de vendas e obras.",
             features: ["Tudo do Essencial", "Gestores com aprovação de orçamentos", "Obras com etapas, fotos e acompanhamento do cliente", "Agenda das obras", "Painel de desempenho", "Até 10 usuários"],
@@ -93,9 +93,9 @@ export const vitrineSchema = z.object({
       show: z.boolean().default(true),
       title: t(80, "Precisa de mais?"),
       items: list(z.object({ name: t(60), price: t(30), description: t(200) }), 6, [
-        { name: "Site próprio da empresa", price: "", description: "Opcional em qualquer plano: site com a sua marca, simulador de preço e pedido de orçamento caindo direto no sistema." },
-        { name: "+5 usuários", price: "", description: "Para a equipe crescer sem trocar de plano. Contrate quantos pacotes precisar." },
-        { name: "Implantação assistida", price: "", description: "A gente cadastra seus materiais, preços, kits e equipe, e treina o time. Pagamento único." },
+        { name: "Site próprio da empresa", price: "49/mês", description: "Opcional em qualquer plano: site com a sua marca, simulador de preço e pedido de orçamento caindo direto no sistema." },
+        { name: "+5 usuários", price: "49/mês", description: "Para a equipe crescer sem trocar de plano. Contrate quantos pacotes precisar." },
+        { name: "Implantação assistida", price: "397 (único)", description: "A gente cadastra seus materiais, preços, kits e equipe, e treina o time. Pagamento único." },
       ]),
     })
     .default({}),

@@ -16,13 +16,17 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 
 ## Pendências de configuração
 - Enviar o logo do OrçaFácil em /plataforma/vitrine › Sua marca (sem ele, o login mostra a inicial e o nome).
-- Preencher WhatsApp e preços em /plataforma → Página de vendas.
+- Preencher WhatsApp em /plataforma → Página de vendas (preços já sugeridos; ajustar se quiser).
 - Deixar a empresa /demo completa (logo, fotos, serviços) ou apontar o "site de exemplo" para outra empresa.
 - Tornar o repositório do GitHub privado.
 - Antes de cobrar: passar a Vercel do plano Hobby para o Pro (o Hobby não permite uso comercial).
 
 ## Decisão sobre o teste grátis
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
+
+## Feito em 20/12/2026 (preços e celulares)
+- Preços sugeridos colocados na página de vendas (Essencial R$ 97, Profissional R$ 197, extras R$ 49/mês, implantação R$ 397).
+- Celulares da página de vendas corrigidos (tela inteira, sem faixa preta, sem corte).
 
 ## Feito em 20/12/2026 (revisão geral)
 - Varredura automática de todas as telas (admin, gestor, colaborador e público; computador e celular): sem erros; corrigida a tela Equipe que estourava no celular.

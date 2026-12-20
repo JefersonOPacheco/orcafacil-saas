@@ -38,9 +38,19 @@ function Browser({ src, alt, className = "", eager = false }: { src: string; alt
 }
 
 function Phone({ src, alt, className = "", eager = false }: { src: string; alt: string; className?: string; eager?: boolean }) {
+  // Moldura de celular: borda fina, barra de status com câmera e a tela na proporção certa (nunca esticada).
   return (
-    <div className={`overflow-hidden rounded-[2rem] border-[6px] border-slate-900 bg-slate-900 shadow-2xl shadow-slate-900/30 ${className}`}>
-      <img src={src} alt={alt} width={620} height={1342} loading={eager ? "eager" : "lazy"} className="block w-full rounded-[1.6rem]" />
+    <div className={`self-start rounded-[2rem] bg-slate-900 p-[5px] shadow-2xl shadow-slate-900/30 ring-1 ring-black/40 ${className}`}>
+      <div className="overflow-hidden rounded-[1.65rem] bg-white">
+        <div className="relative flex h-5 items-center justify-between px-4 text-[8px] font-semibold text-slate-900 sm:h-6 sm:text-[9px]">
+          <span>9:41</span>
+          <span className="absolute left-1/2 top-1 h-3 w-[30%] -translate-x-1/2 rounded-full bg-slate-900 sm:top-1.5" aria-hidden />
+          <span className="flex items-center gap-0.5" aria-hidden>
+            <span className="h-1.5 w-2.5 rounded-[2px] border border-slate-900" />
+          </span>
+        </div>
+        <img src={src} alt={alt} width={620} height={1342} loading={eager ? "eager" : "lazy"} className="block aspect-[620/1300] w-full object-cover object-top" />
+      </div>
     </div>
   );
 }
@@ -234,15 +244,15 @@ export default async function Home() {
                   ))}
                 </ul>
               </div>
-              <div className={`relative ${i % 2 ? "lg:order-1" : ""}`}>
+              <div className={`relative ${i % 2 ? "lg:order-1" : ""} ${f.phone && f.desktop ? "pb-8" : ""}`}>
                 {f.desktop && <Browser src={f.desktop} alt={f.title} />}
                 {f.phone && !f.desktop && (
-                  <div className="flex justify-center gap-5">
+                  <div className="flex items-start justify-center gap-5">
                     <Phone src={f.phone} alt={f.title} className="w-[44%] max-w-[240px]" />
                     {f.phone2 && <Phone src={f.phone2} alt="Assinatura com o dedo no celular" className="mt-12 w-[44%] max-w-[240px]" />}
                   </div>
                 )}
-                {f.phone && f.desktop && <Phone src={f.phone} alt={`${f.title} no celular`} className="absolute -bottom-8 -right-2 w-[26%] min-w-[90px] sm:-right-6" />}
+                {f.phone && f.desktop && <Phone src={f.phone} alt={`${f.title} no celular`} className="absolute -bottom-10 -right-1 w-[24%] min-w-[84px] max-w-[190px] sm:-right-6" />}
               </div>
             </div>
           ))}

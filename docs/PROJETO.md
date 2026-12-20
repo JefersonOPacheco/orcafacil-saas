@@ -160,6 +160,7 @@ CPF/CNPJ/telefone/CEP com máscara e validação; exportação Excel/CSV; import
 - **Login único com a marca da plataforma**: todos entram em /login (logo, cor e nome do OrçaFácil, definidos em /plataforma/vitrine › Sua marca) e caem na própria empresa; quem está em mais de uma empresa escolhe em /escolher-empresa ("Trocar de empresa" no menu). App instalado no celular = OrçaFácil. Marca de cada empresa: painel dela, propostas, acompanhamento da obra e site. Rodapé do painel: "Feito com OrçaFácil". Os sites das empresas continuam com endereços próprios (/slug).
 - **Site é opcional** (vendido à parte, em qualquer plano). Empresa nova nasce "Só o sistema" (escolha no cadastro em /plataforma; liga/desliga depois em /plataforma/[id] › Plano e cobrança). Sem site: /slug dá 404, sem pedido pelo site, menu "Minha marca" (logo, cores e contato das propostas), sem "Ver site". Empresas antigas ficaram com site.
 - Orçamento pode ter **vários serviços**; o pedido pelo site continua com um serviço (a equipe adiciona os outros ao montar a proposta).
+- **Preços sugeridos (20/12, o dono pode mudar em /plataforma/vitrine)**: Essencial R$ 97/mês, Profissional R$ 197/mês, +5 usuários R$ 49/mês, site próprio R$ 49/mês, implantação assistida R$ 397 (único); anual à vista = 2 meses grátis. Conta: custo fixo ~R$ 400–600/mês (Vercel Pro, Neon, e-mail, domínio), imposto ~6% e taxa de cobrança ~3–5%; ~6 clientes pagam os custos.
 - **Não fazer**: avisar o responsável na hora em que o cliente abre a proposta (o dono não quis).
 
 ---
@@ -216,3 +217,4 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Site opcional: cadastro pergunta "Só o sistema" ou "Sistema + site" (padrão: só o sistema); página de vendas fala do site como opcional (migração 0012).
 - Preço atualizado em / aviso de preço antigo; botão "Pedir cotação" (WhatsApp da loja); catálogo padrão de drywall revisado (sanca, cortineiro, nicho) e botão "Completar com o catálogo padrão" (migração 0011). Empresa Demonstração: catálogo completado e serviços renomeados (preços antigos mantidos).
 - **Vários serviços no mesmo orçamento** (parede + forro + sanca…), com kits por serviço, proposta com uma linha por serviço e obra com as etapas de todos (tabela `budget_services`, migração 0010).
+- Preços dos planos definidos na página de vendas (padrões em `vitrine-schema.ts`); celulares da página de vendas com moldura na proporção certa (tela inteira, sem faixa preta) e foto nova da assinatura.
