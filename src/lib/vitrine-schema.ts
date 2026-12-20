@@ -95,7 +95,7 @@ export const vitrineSchema = z.object({
       items: list(z.object({ name: t(60), price: t(30), description: t(200) }), 6, [
         { name: "Site próprio da empresa", price: "49/mês", description: "Opcional em qualquer plano: site com a sua marca, simulador de preço e pedido de orçamento caindo direto no sistema." },
         { name: "+5 usuários", price: "49/mês", description: "Para a equipe crescer sem trocar de plano. Contrate quantos pacotes precisar." },
-        { name: "Implantação assistida", price: "397 (único)", description: "A gente cadastra seus materiais, preços, kits e equipe, e treina o time. Pagamento único." },
+        { name: "Implantação assistida", price: "397 (único)", description: "Opcional: a gente cadastra seus materiais, preços, kits e equipe e treina o time. Quem preferir configura sozinho, sem pagar nada." },
       ]),
     })
     .default({}),
