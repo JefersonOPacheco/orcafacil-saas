@@ -209,6 +209,7 @@ Pendências de configuração do dono: WhatsApp e preços na Página de vendas (
 - Agenda e painel "Hoje" do colaborador; planos com limites e recursos, usuários extras, cobrança manual e suspensão; chamados de suporte.
 - Atualização ao voltar para o app; excluir orçamento apaga a obra; histórico de exclusões; botão excluir obra.
 - Apresentações (completa e resumida) e resumo escrito do sistema para compartilhar.
+- 20/12: revisão geral — telas em português (arquivo, erro, 404), abas no celular, Equipe no celular, "Em elaboração", ocultar Primeiros passos, fotos novas da página de vendas (geradas com `scripts/seed-showcase.ts` + capturas).
 - Nomes de pessoas formatados (inclusive os já gravados) e kits renomeados com o nome do serviço (correção de dados única, migração 0014).
 - Novo topo do painel (marca do OrçaFácil, busca, empresa com "Trocar", menu da pessoa) e menu lateral recolhível; página de busca.
 - Login único com a marca do OrçaFácil (logo enviado na Página de vendas), escolha de empresa para quem está em mais de uma, app instalado com a marca da plataforma (migração 0013).

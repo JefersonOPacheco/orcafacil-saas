@@ -19,7 +19,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const STATUS_INFO: Record<BudgetStatus, { label: string; tone: Tone; help: string }> = {
   REQUEST: { label: "Pedido do site", tone: "violet", help: "Cliente pediu pelo site. Falta montar a proposta." },
-  DRAFT: { label: "Rascunho", tone: "gray", help: "Em elaboração." },
+  DRAFT: { label: "Em elaboração", tone: "gray", help: "Ainda sendo montado; o cliente não recebeu." },
   PENDING_APPROVAL: { label: "Aguardando aprovação", tone: "amber", help: "Enviado pelo colaborador para o gestor revisar." },
   APPROVED: { label: "Aprovado internamente", tone: "sky", help: "Pronto para enviar ao cliente." },
   SENT: { label: "Enviado ao cliente", tone: "blue", help: "Aguardando a assinatura do cliente." },

@@ -1,5 +1,7 @@
 "use client";
 
+import { unitShort } from "@/lib/calc";
+
 import { useEffect, useState } from "react";
 import { quoteRequestAction } from "@/actions/budgets";
 import { useFormAction } from "./forms";
@@ -93,7 +95,7 @@ export function QuoteForm({
       )}
       <div>
         <label className="block">
-          <span className="mb-1 block text-sm font-medium text-slate-700">Medida aproximada ({unit === "m2" ? "m²" : unit})</span>
+          <span className="mb-1 block text-sm font-medium text-slate-700">Medida aproximada ({unitShort(unit)})</span>
           <input
             name="quantity"
             inputMode="decimal"

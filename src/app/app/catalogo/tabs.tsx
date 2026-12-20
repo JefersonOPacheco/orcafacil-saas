@@ -7,7 +7,7 @@ export function CatalogTabs({ current }: { current: "servicos" | "materiais" | "
       items={[
         { key: "servicos", href: "/app/catalogo", label: "Serviços e preços" },
         { key: "materiais", href: "/app/catalogo/materiais", label: "Materiais" },
-        { key: "kits", href: "/app/catalogo/kits", label: "Kits (composições)" },
+        { key: "kits", href: "/app/catalogo/kits", label: "Kits" },
       ]}
     />
   );

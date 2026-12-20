@@ -129,3 +129,12 @@ export async function deletePortfolioAction(_: unknown, fd: FormData): Promise<A
     await refresh(ctx.companySlug);
   });
 }
+
+export async function hideOnboardingAction(_: unknown, _fd: FormData): Promise<ActionResult> {
+  return run(async () => {
+    const ctx = await companyAction(["OWNER"]);
+    const { hideOnboarding } = await import("@/server/settings");
+    await hideOnboarding(ctx);
+    revalidatePath("/app");
+  });
+}

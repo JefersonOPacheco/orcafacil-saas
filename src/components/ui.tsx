@@ -96,15 +96,19 @@ export function Alert({ tone = "info", children }: { tone?: "info" | "error" | "
 }
 
 export function Tabs({ items, current }: { items: { href: string; label: string; key: string }[]; current: string }) {
+  // Celular: botões que quebram linha (nada fica escondido). Computador: abas sublinhadas.
   return (
-    <div className="mb-6 flex gap-1 overflow-x-auto border-b border-slate-200">
+    <div className="mb-6 flex flex-wrap gap-2 sm:flex-nowrap sm:gap-1 sm:overflow-x-auto sm:border-b sm:border-slate-200">
       {items.map((t) => (
         <Link
           key={t.key}
           href={t.href}
+          aria-current={t.key === current ? "page" : undefined}
           className={cn(
-            "-mb-px whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium",
-            t.key === current ? "border-brand text-brand" : "border-transparent text-slate-500 hover:text-slate-800",
+            "whitespace-nowrap rounded-full border px-3 py-1.5 text-sm font-medium sm:-mb-px sm:rounded-none sm:border-0 sm:border-b-2 sm:px-4 sm:py-2.5",
+            t.key === current
+              ? "border-brand/30 bg-brand/10 text-brand sm:border-brand sm:bg-transparent"
+              : "border-slate-200 bg-white text-slate-600 hover:text-slate-900 sm:border-transparent sm:bg-transparent sm:text-slate-500",
           )}
         >
           {t.label}

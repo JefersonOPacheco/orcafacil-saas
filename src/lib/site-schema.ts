@@ -216,6 +216,8 @@ export const businessSchema = z.object({
   freightRoundTrip: z.boolean().default(true).catch(true),
   /** Frete mínimo em reais (obra perto não paga a viagem só pelos km). */
   freightMin: z.coerce.number().min(0).max(100000).default(0).catch(0),
+  /** O administrador escondeu o quadro "Primeiros passos" do painel. */
+  onboardingHidden: z.boolean().default(false).catch(false),
   /** Loja onde a empresa compra o material (botão "pedir cotação" no orçamento). */
   supplierName: text(80, ""),
   /** WhatsApp da loja (só números). Vazio = escolhe o contato na hora. */

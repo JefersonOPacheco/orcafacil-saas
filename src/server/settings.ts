@@ -174,3 +174,9 @@ export async function cleanupOrphanAssets(companyId: string) {
   if (orphans.length) await db.delete(schema.assets).where(and(eq(schema.assets.companyId, companyId), inArray(schema.assets.id, orphans)));
   return orphans.length;
 }
+
+/** Esconde o quadro "Primeiros passos" do painel (só o administrador vê esse quadro). */
+export async function hideOnboarding(ctx: CompanyCtx) {
+  const [cur] = await db.select({ business: schema.companySettings.business }).from(schema.companySettings).where(eq(schema.companySettings.companyId, ctx.companyId));
+  await upsert(ctx.companyId, { business: { ...parseBusiness(cur?.business), onboardingHidden: true } });
+}

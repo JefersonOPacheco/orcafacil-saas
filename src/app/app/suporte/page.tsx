@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilePicker } from "@/components/file-picker";
 import { requireCompany } from "@/server/auth";
 import { CATEGORIES, TICKET_STATUS, listCompanyTickets } from "@/server/support";
 import { Badge, Card, Empty, PageHeader, formatDate } from "@/components/ui";
@@ -44,10 +45,10 @@ export default async function SupportPage({ searchParams }: { searchParams: Prom
                 placeholder="Conte o que você fez, o que esperava e o que apareceu. Se tiver número de orçamento ou nome do cliente, ajuda."
               />
             </label>
-            <label className="block">
+            <div>
               <span className="label">Print da tela (opcional)</span>
-              <input name="image" type="file" accept="image/*" className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-medium" />
-            </label>
+              <FilePicker name="image" accept="image/*" aria-label="Print da tela (opcional)" buttonText="Anexar print" emptyText="Nenhum print escolhido" />
+            </div>
             <SubmitButton>Enviar chamado</SubmitButton>
           </ActionForm>
         </Card>

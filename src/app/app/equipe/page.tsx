@@ -91,11 +91,11 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="space-y-3 lg:col-span-2">
+        <div className="min-w-0 space-y-3 lg:col-span-2">
           {shown.map((m) => (
             <details key={m.userId} className="card group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4">
-                <div className="min-w-0">
+              <summary className="flex cursor-pointer list-none items-start justify-between gap-3 px-4 py-4 sm:items-center sm:px-5">
+                <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 font-medium">
                     <span className="font-mono text-xs text-slate-400">{m.employeeCode ?? "—"}</span>
                     {m.name} {m.userId === ctx.userId && <span className="text-xs text-slate-400">(você)</span>}
@@ -109,7 +109,7 @@ export default async function TeamPage({ searchParams }: { searchParams: Promise
                 </div>
                 <div className="shrink-0 text-right">
                   <Badge tone={m.role === "OWNER" ? "violet" : m.role === "MANAGER" ? "blue" : "gray"}>{ROLE_LABEL[m.role]}</Badge>
-                  <div className="mt-1 text-xs text-slate-400">{m.lastLogin ? `Último acesso ${formatDate(m.lastLogin)}` : "Nunca acessou"}</div>
+                  <div className="mt-1 hidden text-xs text-slate-400 sm:block">{m.lastLogin ? `Último acesso ${formatDate(m.lastLogin)}` : "Nunca acessou"}</div>
                 </div>
               </summary>
               <div className="grid gap-6 border-t border-slate-100 p-5 md:grid-cols-2">

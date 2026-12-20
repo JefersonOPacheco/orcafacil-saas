@@ -69,6 +69,7 @@ async function main() {
   const clients = ["Fernanda Castro", "Ricardo Nogueira", "Construtora Horizonte", "Patrícia Mendes", "Clínica Bem Estar", "Eduardo Martins", "Camila Ferreira", "Escritório Lopes & Associados", "Bruno Carvalho", "Luciana Prado", "Restaurante Sabor da Vila", "Thiago Moreira", "Mariana Duarte", "Academia Movimento", "Gustavo Ribeiro", "Aline Barbosa", "Loja Casa Bonita", "Rodrigo Teixeira", "Vanessa Lima", "Paulo Henrique"];
   const plan: [number, CompanyCtx, string, string, number, "won" | "lost" | "sent" | "pending" | "draft"][] = [];
   const who = [J, P, M];
+  let sentToken = "";
   for (let i = 0; i < 20; i++) {
     const kind = i % 3 === 0 ? "Forro" : i % 3 === 1 ? "Parede" : "Revestimento";
     const k = kind === "Forro" ? "Forro de drywall (teto rebaixado) — liso" : kind === "Parede" ? (i % 2 ? "Parede de drywall — acústica" : "Parede de drywall — simples") : "Revestimento de parede";
@@ -96,6 +97,7 @@ async function main() {
       await approveBudget(M, id);
     }
     const { token } = await sendBudget(M, id);
+    if (status === "sent") sentToken = token;
     if (status === "won") await signBudget(token, { name: clients[i], signature: SIG, agree: true }, { ip: "189.0.0." + i, userAgent: "Mozilla/5.0" });
     if (status === "lost") await declineBudget(token, "Achei o prazo longo para a minha obra");
     if (status === "sent" && i % 2 === 0) await db.update(schema.budgets).set({ viewedAt: new Date(), lastViewedAt: new Date(), viewCount: 2 }).where(eq(schema.budgets.id, id));
@@ -122,7 +124,12 @@ async function main() {
     }
     await db.update(schema.projects).set({ status: n < 3 ? "DONE" : "IN_PROGRESS", startDate: "2026-12-08", endDate: "2026-12-22" }).where(eq(schema.projects.id, p.id));
   }
+  // Empresa "pronta": sem o quadro de primeiros passos nas fotos.
+  const [cs] = await db.select({ business: schema.companySettings.business }).from(schema.companySettings).where(eq(schema.companySettings.companyId, companyId));
+  await db.update(schema.companySettings).set({ business: { ...(cs?.business as object), onboardingHidden: true } }).where(eq(schema.companySettings.companyId, companyId));
   console.log("ok", companyId);
+  // Link de uma proposta enviada (para tirar as fotos da página de vendas).
+  if (sentToken) (await import("node:fs")).writeFileSync("/tmp/showcase-token.txt", sentToken);
   await pool.end();
 }
 main().catch((e) => {

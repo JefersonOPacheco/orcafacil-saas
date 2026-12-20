@@ -24,6 +24,15 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 ## Decisão sobre o teste grátis
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
+## Feito em 20/12/2026 (revisão geral)
+- Varredura automática de todas as telas (admin, gestor, colaborador e público; computador e celular): sem erros; corrigida a tela Equipe que estourava no celular.
+- Campos de arquivo em português ("Escolher imagem", "Anexar print", "Escolher planilha") no lugar do "Choose File" do navegador; clicar na prévia também escolhe a imagem.
+- Abas viram botões que quebram linha no celular (nada fica escondido); "Kits (composições)" virou "Kits".
+- Telas de erro e de "página não encontrada" em português, com botão para tentar de novo.
+- Situação "Rascunho" passou a se chamar "Em elaboração" (igual ao filtro).
+- Botão "Ocultar" no quadro Primeiros passos.
+- Fotos da página de vendas refeitas com o visual novo do sistema.
+
 ## Feito em 19/12/2026
 - Nomes de pessoas sempre com a primeira letra maiúscula (novos e os já cadastrados).
 - Kits com o nome do serviço na frente; custo do kit na unidade certa (m², metro ou unidade).

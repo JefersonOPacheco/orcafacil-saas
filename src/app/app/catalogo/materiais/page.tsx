@@ -1,4 +1,5 @@
 import { requireCompany } from "@/server/auth";
+import { FilePicker } from "@/components/file-picker";
 import { listMaterials } from "@/server/catalog";
 import { Badge, Card, PageHeader } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
@@ -89,7 +90,7 @@ export default async function MaterialsPage() {
             <ExportButtons kind="materiais" label="Baixar" />
           </div>
           <ActionForm action={importMaterialsAction} className="mt-4 space-y-2" resultText="{created} criados, {updated} atualizados. {errors}">
-            <input type="file" name="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="block w-full text-xs" required />
+            <FilePicker name="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required buttonText="Escolher planilha" emptyText="Nenhuma planilha escolhida" />
             <SubmitButton className="btn-secondary btn-sm" pendingText="Importando...">
               Importar planilha (Excel ou CSV)
             </SubmitButton>

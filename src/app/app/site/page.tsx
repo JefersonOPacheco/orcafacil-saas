@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { FilePicker } from "@/components/file-picker";
 import { redirect } from "next/navigation";
 import { requireCompany } from "@/server/auth";
 import { getSettings, listPortfolio } from "@/server/settings";
@@ -151,7 +152,7 @@ async function ImagesTab({ companyId, hero, about }: { companyId: string; hero: 
           <div className="rounded-lg border border-dashed border-slate-300 p-4">
             <div className="mb-3 text-sm font-semibold">Adicionar foto</div>
             <ActionForm action={addPortfolioAction} success="Foto adicionada." resetOnSuccess className="space-y-2">
-              <input type="file" name="file" required accept="image/png,image/jpeg,image/webp" className="block w-full text-xs" />
+              <FilePicker name="file" required accept="image/png,image/jpeg,image/webp" buttonText="Escolher foto" emptyText="Nenhuma foto escolhida" />
               <input name="title" required className="input py-1" placeholder="Título (ex.: Forro com sanca)" />
               <input name="description" className="input py-1 text-xs" placeholder="Descrição" />
               <input name="category" className="input py-1 text-xs" placeholder="Categoria (ex.: Forro)" />

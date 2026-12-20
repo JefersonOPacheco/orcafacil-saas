@@ -8,6 +8,9 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { Badge } from "@/components/ui";
 import { getMonthlySeries, getStats, listBudgets, listExpiringSoon } from "@/server/budgets";
 import { getOnboarding } from "@/server/onboarding";
+import { getSettings } from "@/server/settings";
+import { hideOnboardingAction } from "@/actions/site";
+import { ActionButton } from "@/components/forms";
 import { Alert, Card, Empty, PageHeader, Stat } from "@/components/ui";
 import { BudgetTable } from "@/components/budget-table";
 import { MonthlyChart } from "@/components/bar-chart";
@@ -36,7 +39,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ctx.role === "COLLABORATOR" ? listBudgets(ctx, { status: "REJECTED" }) : listBudgets(ctx, { status: "PENDING_APPROVAL" }),
   ]);
   const requests = ctx.role === "COLLABORATOR" ? null : await listBudgets(ctx, { status: "REQUEST" });
-  const [expiring, steps] = await Promise.all([listExpiringSoon(ctx, 3), ctx.role === "OWNER" ? getOnboarding(ctx.companyId) : Promise.resolve([])]);
+  const [expiring, allSteps, settings] = await Promise.all([listExpiringSoon(ctx, 3), ctx.role === "OWNER" ? getOnboarding(ctx.companyId) : Promise.resolve([]), getSettings(ctx.companyId)]);
+  const steps = settings.business.onboardingHidden ? [] : allSteps;
   const doneSteps = steps.filter((s) => s.done).length;
 
   return (
@@ -72,13 +76,18 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <h2 className="font-semibold text-slate-900">Primeiros passos</h2>
               <p className="text-sm text-slate-600">Deixe tudo pronto para impressionar seus clientes.</p>
             </div>
-            <div className="w-40">
-              <div className="mb-1 text-right text-xs font-medium text-slate-600">
-                {doneSteps} de {steps.length}
+            <div className="flex items-center gap-4">
+              <div className="w-40">
+                <div className="mb-1 text-right text-xs font-medium text-slate-600">
+                  {doneSteps} de {steps.length}
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-200">
+                  <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round((doneSteps / steps.length) * 100)}%` }} />
+                </div>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-slate-200">
-                <div className="h-full rounded-full bg-brand" style={{ width: `${Math.round((doneSteps / steps.length) * 100)}%` }} />
-              </div>
+              <ActionButton action={hideOnboardingAction} className="btn-ghost btn-sm text-slate-500" confirmText="Esconder os primeiros passos? Dá para fazer cada item depois pelo menu.">
+                Ocultar
+              </ActionButton>
             </div>
           </div>
           <ul className="grid divide-y divide-slate-100 sm:grid-cols-2 sm:divide-y-0">
