@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { TEMPLATES } from "@/server/templates";
 import { ClickableRow } from "@/components/clickable-row";
 import { listCompanies } from "@/server/platform";
 import {
@@ -292,15 +293,18 @@ export default async function PlatformPage() {
                 Dá para ligar ou desligar o site depois, na página da empresa.
               </span>
             </fieldset>
-            <label className="block">
-              <span className="label">Catálogo inicial</span>
-              <select name="template" className="input">
-                <option value="drywall">
-                  Drywall (serviços, materiais e kits prontos)
-                </option>
-                <option value="vazio">Vazio</option>
-              </select>
-            </label>
+            <fieldset>
+              <legend className="label">Catálogo pronto (pode marcar mais de um)</legend>
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                {TEMPLATES.map((t) => (
+                  <label key={t.key} className="flex items-center gap-2 text-sm">
+                    <input type="checkbox" name="areas" value={t.key} defaultChecked={t.key === "drywall"} />
+                    {t.label}
+                  </label>
+                ))}
+              </div>
+              <p className="mt-1 text-xs text-slate-500">Nenhum marcado = empresa começa sem serviços. Dá para adicionar depois em Serviços e materiais.</p>
+            </fieldset>
             <SubmitButton className="btn-primary w-full">
               Criar empresa
             </SubmitButton>

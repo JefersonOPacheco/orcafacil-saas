@@ -6,7 +6,7 @@ import { db, schema } from "@/db";
 import { ActionError, destroyAllSessionsOf, hashPassword } from "./auth";
 import { audit } from "./audit";
 import { tempPassword } from "./crypto";
-import { applyDrywallTemplate, createDefaultDepartments } from "./templates";
+import { createDefaultDepartments, syncTemplate, templateByKey } from "./templates";
 
 /** Endereços que não podem virar nome de empresa (colidem com páginas do sistema). */
 export const RESERVED_SLUGS = new Set([
@@ -59,7 +59,8 @@ const createSchema = z.object({
   slug: slugSchema,
   ownerName: z.string().trim().min(2, "Informe o nome do responsável").max(100).transform(formatPersonName),
   ownerEmail: z.string().trim().toLowerCase().email("E-mail inválido").max(120),
-  template: z.enum(["drywall", "vazio"]).default("drywall"),
+  /** Catálogos prontos a colocar na empresa (drywall, pintura, pisos…). Vazio = começa sem catálogo. */
+  areas: z.array(z.string().max(20)).max(10).default(["drywall"]),
   siteEnabled: z.boolean().default(false),
 });
 
@@ -87,7 +88,10 @@ export async function createCompany(actor: { userId: string }, raw: unknown) {
     await createDefaultDepartments(tx, c.id);
     const [adm] = await tx.select({ id: schema.departments.id }).from(schema.departments).where(sql`${schema.departments.companyId} = ${c.id} and ${schema.departments.name} = 'Administrativo'`);
     await tx.insert(schema.memberships).values({ userId, companyId: c.id, role: "OWNER", employeeCode: "0001", departmentId: adm?.id ?? null });
-    if (input.template === "drywall") await applyDrywallTemplate(tx, c.id);
+    for (const k of input.areas) {
+      const tpl = templateByKey(k);
+      if (tpl) await syncTemplate(tx, c.id, tpl);
+    }
     return c.id;
   });
   await audit({ userId: actor.userId, companyId }, "platform.company.create", "company", companyId, { slug: input.slug });

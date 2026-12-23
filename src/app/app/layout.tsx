@@ -56,7 +56,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       { href: "/app/site", label: plan.siteEnabled ? "Meu site e marca" : "Minha marca", icon: "site" },
     );
   }
-  if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" });
+  if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" }, { href: "/app/indicacao", label: "Indique e ganhe", icon: "gift" });
   const supportUnread = await unreadForCompany(ctx.companyId);
   const [companies, platform] = await Promise.all([userCompanies(ctx.userId), getPlatformBrand()]);
   items.push({ href: "/app/ajuda", label: "Central de ajuda", icon: "book" }, { href: "/app/suporte", label: "Suporte", icon: "chat", badge: supportUnread });

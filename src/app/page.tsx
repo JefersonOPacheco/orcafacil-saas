@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 import type { Metadata } from "next";
 import Link from "next/link";
-import { demoAvailable, getVitrine } from "@/server/vitrine";
+import { demoAvailable, getVitrine, referrerBySlug } from "@/server/vitrine";
 import { getPlatformBrand } from "@/server/platform-brand";
 import { waLink } from "@/lib/vitrine-schema";
 import { LeadForm } from "@/components/lead-form";
@@ -104,11 +104,14 @@ const EXTRAS = [
   ["🔑", "Esqueci a senha", "Cada pessoa recupera o acesso sozinha, por e-mail."],
 ];
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ indicacao?: string }> }) {
+  const refSlug = (await searchParams).indicacao?.toLowerCase().trim();
+  const referrer = await referrerBySlug(refSlug);
   const v = await getVitrine();
   const brand = await getPlatformBrand();
   const hasDemo = await demoAvailable(v.demoSlug);
   const wa = waLink(v.contact.whatsapp, v.contact.whatsappMessage);
+  const testimonials = v.testimonials.items.filter((d) => d.name.trim() && d.text.trim());
   const primaryHref = wa || "#contato";
   const nav: [string, string][] = [
     ["#recursos", "Recursos"],
@@ -155,6 +158,15 @@ export default async function Home() {
           </div>
         </div>
       </header>
+      {referrer && (
+        <div className="bg-amber-50 px-4 py-2.5 text-center text-sm text-amber-900">
+          🎁 Você chegou pela indicação de <strong>{referrer.name}</strong>.{" "}
+          <a href="#contato" className="font-semibold underline">
+            Deixe seu contato
+          </a>{" "}
+          e a gente mostra o sistema funcionando.
+        </div>
+      )}
 
       {/* Topo */}
       <section id="topo" className="relative overflow-hidden bg-gradient-to-b from-blue-50 via-white to-white">
@@ -178,6 +190,12 @@ export default async function Home() {
                   {v.hero.ctaSecondary} ↗
                 </a>
               )}
+              <a href="#video" className="inline-flex items-center gap-2 px-2 py-3 font-semibold text-blue-700 hover:underline">
+                <span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 text-xs" aria-hidden>
+                  ▶
+                </span>
+                Ver o vídeo (1 min)
+              </a>
             </div>
             <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm font-medium text-slate-600">
               {["Sem instalação", "Funciona no celular", "Sem fidelidade"].map((x) => (
@@ -278,6 +296,19 @@ export default async function Home() {
       </section>
 
       {/* Como funciona */}
+      {/* Vídeo de demonstração (só carrega ao dar play) */}
+      <section id="video" className="py-20">
+        <div className="mx-auto max-w-4xl px-4 text-center">
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">Veja funcionando em 1 minuto</h2>
+          <p className="mx-auto mt-3 max-w-2xl text-slate-600">Do orçamento à obra: metragem, proposta pelo WhatsApp, assinatura no celular e acompanhamento.</p>
+          <div className="mt-8 overflow-hidden rounded-2xl bg-slate-900 shadow-2xl ring-1 ring-slate-900/10">
+            <video className="block aspect-video w-full" controls playsInline preload="none" poster="/vitrine/demo-capa.jpg">
+              <source src="/vitrine/demo.mp4" type="video/mp4" />
+            </video>
+          </div>
+        </div>
+      </section>
+
       <section id="como-funciona" className="bg-slate-900 py-20 text-white">
         <div className="mx-auto max-w-6xl px-4">
           <h2 className="text-center text-3xl font-bold tracking-tight">Comece em 3 passos</h2>
@@ -296,6 +327,40 @@ export default async function Home() {
           </ol>
         </div>
       </section>
+
+      {/* Depoimentos (só com pelo menos um preenchido) */}
+      {testimonials.length > 0 && (
+        <section id="depoimentos" className="bg-slate-50 py-20">
+          <div className="mx-auto max-w-6xl px-4">
+            <h2 className="text-center text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">{v.testimonials.title}</h2>
+            <div className={`mt-10 grid gap-5 ${testimonials.length === 1 ? "mx-auto max-w-xl" : testimonials.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"}`}>
+              {testimonials.map((d, i) => (
+                <figure key={i} className="flex flex-col rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
+                  <div className="text-amber-400" aria-label={`${d.stars} de 5 estrelas`}>
+                    {"★".repeat(d.stars)}
+                    <span className="text-slate-200">{"★".repeat(5 - d.stars)}</span>
+                  </div>
+                  <blockquote className="mt-3 flex-1 text-slate-700">“{d.text}”</blockquote>
+                  <figcaption className="mt-5 flex items-center gap-3">
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-blue-100 font-semibold text-blue-700">
+                      {d.name
+                        .split(" ")
+                        .map((w) => w[0])
+                        .slice(0, 2)
+                        .join("")
+                        .toUpperCase()}
+                    </span>
+                    <span className="min-w-0 text-sm">
+                      <span className="block font-semibold text-slate-900">{d.name}</span>
+                      <span className="block text-slate-500">{[d.role, d.city].filter(Boolean).join(" · ")}</span>
+                    </span>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Planos */}
       {v.plans.show && v.plans.items.length > 0 && (
@@ -405,7 +470,7 @@ export default async function Home() {
               </a>
             )}
           </div>
-          <LeadForm button={v.finalCta.button} success={v.finalCta.success} whatsapp={wa} />
+          <LeadForm button={v.finalCta.button} success={v.finalCta.success} whatsapp={wa} refSlug={referrer ? refSlug : undefined} />
         </div>
       </section>
 

@@ -28,7 +28,7 @@ export async function createCompanyAction(_: unknown, fd: FormData): Promise<Act
       slug,
       ownerName: fd.get("ownerName"),
       ownerEmail: fd.get("ownerEmail"),
-      template: fd.get("template") || "drywall",
+      areas: fd.getAll("areas").map(String),
       siteEnabled: fd.get("usage") === "site",
     });
     revalidatePath("/plataforma");

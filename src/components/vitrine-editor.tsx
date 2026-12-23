@@ -147,6 +147,42 @@ export function VitrineEditor({ initial }: { initial: Vitrine }) {
         )}
       </Box>
 
+      <Box title="Depoimentos de clientes">
+        <p className="text-sm text-slate-500">A seção só aparece na página quando houver pelo menos um depoimento. Use depoimentos reais, com autorização do cliente.</p>
+        <T label="Título da seção" value={v.testimonials.title} onChange={(x) => up("testimonials", { title: x })} />
+        {v.testimonials.items.map((d, i) => {
+          const set = (patch: Partial<typeof d>) => up("testimonials", { items: v.testimonials.items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
+          return (
+            <div key={i} className="relative space-y-2 rounded-lg bg-slate-50 p-3 pr-10">
+              <button type="button" className="absolute right-3 top-3 text-slate-400 hover:text-red-600" onClick={() => up("testimonials", { items: v.testimonials.items.filter((_, j) => j !== i) })} aria-label="Remover depoimento">
+                ✕
+              </button>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <input className="input" value={d.name} placeholder="Nome (ex.: Carlos Lima)" onChange={(e) => set({ name: e.target.value })} />
+                <input className="input" value={d.role} placeholder="Empresa (ex.: CL Drywall)" onChange={(e) => set({ role: e.target.value })} />
+                <input className="input" value={d.city} placeholder="Cidade (ex.: Campinas/SP)" onChange={(e) => set({ city: e.target.value })} />
+              </div>
+              <textarea className="input min-h-16" value={d.text} placeholder="O que ele disse sobre o sistema" onChange={(e) => set({ text: e.target.value })} />
+              <label className="flex items-center gap-2 text-sm">
+                Estrelas
+                <select className="input w-24" value={d.stars} onChange={(e) => set({ stars: Number(e.target.value) })}>
+                  {[5, 4, 3].map((n) => (
+                    <option key={n} value={n}>
+                      {"★".repeat(n)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          );
+        })}
+        {v.testimonials.items.length < 9 && (
+          <button type="button" className="btn-secondary btn-sm" onClick={() => up("testimonials", { items: [...v.testimonials.items, { name: "", role: "", city: "", text: "", stars: 5 }] })}>
+            + Depoimento
+          </button>
+        )}
+      </Box>
+
       <Box title="Perguntas frequentes">
         {v.faq.map((f, i) => (
           <div key={i} className="relative space-y-2 rounded-lg bg-slate-50 p-3 pr-10">

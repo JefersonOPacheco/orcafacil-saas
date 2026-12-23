@@ -9,9 +9,9 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 5. [ ] **Nova versão de proposta já enviada** (o "Duplicar" já existe; falta ligar as versões entre si).
 6. [ ] **Agenda de visitas técnicas e medições** da equipe.
 7. [ ] **Financeiro simples**: sinal e parcelas por obra, e o que já foi recebido.
-8. [ ] **Depoimentos de clientes** na página de vendas (quando houver os primeiros).
+8. [x] **Depoimentos de clientes** (feito em 23/12: seção pronta, falta cadastrar os primeiros em /plataforma/vitrine) na página de vendas (quando houver os primeiros).
 9. [ ] **Parcerias com lojas de material** (Obramax primeiro; depois distribuidores de drywall): pedir arquivo ou acesso com preços atualizados para os clientes do OrçaFácil; botão "mandar lista para a loja" que vira pedido; a loja divulga o sistema aos instaladores e pode pagar comissão por venda. Não existe forma pública de pegar os preços da Obramax (pesquisado em 18/12/2026); ler o site sozinho não é recomendado (regras do site, quebra fácil). Até lá: planilha + botão "Pedir cotação".
-10. [ ] **Outras áreas além de drywall** (pintura, elétrica, hidráulica, pisos): o sistema já é genérico (serviço + kits por m²/metro/unidade); falta montar um catálogo padrão por área, como o de drywall.
+10. [x] **Outras áreas além de drywall** (feito em 23/12: pintura, pisos, gesso, elétrica e hidráulica) (pintura, elétrica, hidráulica, pisos): o sistema já é genérico (serviço + kits por m²/metro/unidade); falta montar um catálogo padrão por área, como o de drywall.
 11. [ ] **Pedido pelo site com mais de um serviço** (hoje o cliente escolhe um; a equipe adiciona os outros).
 
 ## Pendências de configuração
@@ -23,6 +23,13 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 
 ## Decisão sobre o teste grátis
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
+
+## Feito em 23/12/2026 (indicação, áreas, depoimentos e vídeo)
+- Catálogos prontos de Pintura, Pisos e revestimentos, Gesso, Elétrica e Hidráulica (botão por área e escolha na criação da empresa).
+- Programa "Indique e ganhe": link por empresa, faixa na página de vendas, marcação na Plataforma e botão de 1 mês grátis.
+- Depoimentos na página de vendas (aparecem quando houver).
+- Vídeo de demonstração de 53 s na página de vendas.
+- Próximos (mapa de 23/12): termos de uso e privacidade (LGPD), e-mail profissional, domínio próprio, cópia de segurança, aviso de erro, fim do teste automático, cobrança automática, financeiro da obra.
 
 ## Feito em 23/12/2026 (celular e agenda no orçamento)
 - Itens da proposta e lista de clientes pensados para o celular.

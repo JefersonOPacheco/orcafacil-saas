@@ -99,11 +99,18 @@ export const vitrineSchema = z.object({
       ]),
     })
     .default({}),
+  /** Depoimentos de clientes (a seção só aparece quando houver pelo menos um). */
+  testimonials: z
+    .object({
+      title: t(100, "Quem usa, recomenda"),
+      items: list(z.object({ name: t(60), role: t(80), city: t(60), text: t(400), stars: z.number().int().min(1).max(5).default(5) }), 9),
+    })
+    .default({}),
   faq: list(z.object({ q: t(160), a: t(600) }), 12, [
     { q: "Preciso instalar alguma coisa?", a: "Não. Funciona no navegador do computador e do celular, e pode ser instalado na tela inicial do celular como um aplicativo." },
     { q: "Meu cliente precisa criar conta para assinar?", a: "Não. Ele recebe um link pelo WhatsApp ou e-mail, vê a proposta com a sua marca e assina com o dedo, na hora." },
     { q: "Consigo usar os meus preços e materiais?", a: "Sim. Você cadastra seus serviços, preços por m² e materiais, ou importa tudo de uma planilha do Excel." },
-    { q: "Funciona para outros serviços além de drywall?", a: "Sim. Pintura, gesso, pisos, forros, marcenaria: qualquer serviço cobrado por m², metro ou unidade." },
+    { q: "Funciona para outros serviços além de drywall?", a: "Sim. Já vem com catálogos prontos de drywall, pintura, pisos e revestimentos, gesso, elétrica e hidráulica, com serviços, kits e materiais. E dá para cadastrar qualquer outro serviço cobrado por m², metro ou unidade." },
     { q: "Preciso ter um site para usar?", a: "Não. O sistema de orçamentos funciona sozinho: a proposta vai com a sua marca pelo WhatsApp ou e-mail. Se quiser, contratamos também um site próprio da sua empresa, com simulador de preço." },
     { q: "Meus dados ficam seguros?", a: "Sim. Os dados de cada empresa ficam separados, as senhas são criptografadas e tudo que é feito no sistema fica registrado." },
     { q: "Tem fidelidade?", a: "Não. Você pode cancelar quando quiser." },

@@ -4,7 +4,7 @@ import { leadAction } from "@/actions/vitrine";
 import { useFormAction } from "./forms";
 import { MaskedInput } from "@/components/masked-input";
 
-export function LeadForm({ button, success, whatsapp }: { button: string; success: string; whatsapp: string }) {
+export function LeadForm({ button, success, whatsapp, refSlug }: { button: string; success: string; whatsapp: string; refSlug?: string }) {
   const { state, onSubmit, pending } = useFormAction(leadAction);
   if (state?.ok) {
     return (
@@ -22,6 +22,7 @@ export function LeadForm({ button, success, whatsapp }: { button: string; succes
   const f = "w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-slate-900 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20";
   return (
     <form onSubmit={onSubmit} className="grid gap-3 rounded-2xl bg-white p-6 text-left shadow-xl sm:grid-cols-2 sm:p-8">
+      {refSlug && <input type="hidden" name="ref" value={refSlug} />}
       <input type="text" name="website" tabIndex={-1} autoComplete="off" className="absolute -left-[9999px] h-0 w-0 opacity-0" aria-hidden />
       <label className="block sm:col-span-2">
         <span className="mb-1 block text-sm font-medium text-slate-700">Seu nome *</span>

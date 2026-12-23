@@ -4,7 +4,7 @@ import { after } from "next/server";
 import { revalidatePath } from "next/cache";
 import { ActionError, getClientIp, getSession, rateLimit } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
-import { createLead, notifyLead, saveVitrine, updateLead } from "@/server/vitrine";
+import { createLead, notifyLead, referrerBySlug, rewardReferral, saveVitrine, updateLead } from "@/server/vitrine";
 
 async function platformActor() {
   const s = await getSession();
@@ -25,6 +25,7 @@ export async function leadAction(_: unknown, fd: FormData): Promise<ActionResult
     if (String(fd.get("website") ?? "")) return; // robô
     const ip = await getClientIp();
     if (!(await rateLimit(`lead:${ip}`, 5, 3600))) throw new ActionError("Recebemos vários envios seus. Fale com a gente pelo WhatsApp.");
+    const ref = await referrerBySlug(String(fd.get("ref") ?? ""));
     const { input } = await createLead(
       {
         name: fd.get("name"),
@@ -36,8 +37,9 @@ export async function leadAction(_: unknown, fd: FormData): Promise<ActionResult
         message: fd.get("message") ?? "",
       },
       ip,
+      String(fd.get("ref") ?? ""),
     );
-    after(() => notifyLead(input));
+    after(() => notifyLead(input, ref?.name));
   });
 }
 
@@ -56,5 +58,15 @@ export async function platformLogoAction(_: unknown, fd: FormData): Promise<Acti
     const { savePlatformLogo } = await import("@/server/platform-brand");
     await savePlatformLogo(actor, fd.get("remove") === "1" ? null : (fd.get("file") as File));
     revalidatePath("/", "layout");
+  });
+}
+
+export async function rewardReferralAction(_: unknown, fd: FormData): Promise<ActionResult<{ company: string; paidUntil: string }>> {
+  return run(async () => {
+    const actor = await platformActor();
+    const r = await rewardReferral(actor, String(fd.get("id")));
+    revalidatePath("/plataforma/interessados");
+    revalidatePath("/plataforma");
+    return { company: r.company, paidUntil: r.paidUntil.split("-").reverse().join("/") };
   });
 }

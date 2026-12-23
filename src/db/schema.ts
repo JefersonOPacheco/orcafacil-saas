@@ -629,9 +629,13 @@ export const platformLeads = pgTable(
     status: text("status").notNull().default("NEW"),
     notes: text("notes").notNull().default(""),
     ip: text("ip"),
+    /** Programa de indicação: empresa cliente que indicou este interessado (link /?indicacao=<slug>). */
+    referredByCompanyId: uuid("referred_by_company_id").references(() => companies.id, { onDelete: "set null" }),
+    /** Quando o dono da plataforma deu o mês grátis para quem indicou. */
+    referralRewardedAt: timestamp("referral_rewarded_at", { withTimezone: true }),
     createdAt: createdAt(),
   },
-  (t) => [index("platform_leads_created_idx").on(t.createdAt)],
+  (t) => [index("platform_leads_created_idx").on(t.createdAt), index("platform_leads_ref_idx").on(t.referredByCompanyId)],
 );
 
 

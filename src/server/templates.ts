@@ -1,6 +1,7 @@
 import "server-only";
 import { eq } from "drizzle-orm";
 import { db, schema, type Tx } from "@/db";
+import { ELETRICA, GESSO, HIDRAULICA, PINTURA, PISOS } from "./templates-areas";
 
 /**
  * Catálogo padrão de drywall (empresa nova ou "completar catálogo").
@@ -12,7 +13,7 @@ import { db, schema, type Tx } from "@/db";
  *   Referências de mão de obra em SP: parede R$ 47–79/m², forro R$ 33–54/m², sanca ~R$ 64/m (autônomo, sem BDI);
  *   os valores abaixo já incluem a margem de uma empresa (impostos, deslocamento, garantia).
  */
-type Mat = { key: string; name: string; category: string; baseUnit: string; packageSize: number; packageLabel: string; price: number; aliases?: string[] };
+export type Mat = { key: string; name: string; category: string; baseUnit: string; packageSize: number; packageLabel: string; price: number; aliases?: string[] };
 
 const MATERIALS: Mat[] = [
   { key: "placa_st", name: "Placa de drywall ST 12,5mm 1,20 x 1,80 m", category: "Placas", baseUnit: "m2", packageSize: 2.16, packageLabel: "Placa (2,16 m²)", price: 42.9 },
@@ -36,7 +37,7 @@ const MATERIALS: Mat[] = [
   { key: "la50", name: "Lã de vidro 50 mm", category: "Isolamento", baseUnit: "m2", packageSize: 15, packageLabel: "Rolo 15 m² (1,20 × 12,5 m)", price: 239.9 },
 ];
 
-type Svc = {
+export type Svc = {
   key: string;
   name: string;
   description: string;
@@ -136,7 +137,10 @@ const SERVICES: Svc[] = [
 ];
 
 /** [chave do material, consumo por unidade do serviço (m², metro ou unidade), perda %] */
-type Rule = [string, number, number];
+export type Rule = [string, number, number];
+export type KitDef = { name: string; description: string; service: string; rules: Rule[]; aliases?: string[] };
+/** Um catálogo pronto de uma área (drywall, pintura, pisos…). */
+export type TemplateDef = { key: string; label: string; materials: Mat[]; services: Svc[]; kits: KitDef[] };
 const PAREDE_COMUM: Rule[] = [
   ["ta25", 30, 10],
   ["lb13", 4, 10],
@@ -155,7 +159,7 @@ const FORRO_COMUM: Rule[] = [
   ["massa", 0.4, 10],
 ];
 
-const KITS: { name: string; description: string; service: string; rules: Rule[]; aliases?: string[] }[] = [
+const KITS: KitDef[] = [
   {
     name: "Parede de drywall — simples 48 mm",
     aliases: ["Parede simples 48 mm"],
@@ -265,6 +269,12 @@ const norm = (s: string) => s.trim().toLowerCase();
  * "Completar catálogo".
  */
 export async function syncDrywallTemplate(tx: Tx | typeof db, companyId: string) {
+  return syncTemplate(tx, companyId, DRYWALL);
+}
+
+/** Coloca um catálogo pronto na empresa, só com o que falta (nunca muda o que ela já tem). */
+export async function syncTemplate(tx: Tx | typeof db, companyId: string, tpl: TemplateDef) {
+  const { materials: MATERIALS, services: SERVICES, kits: KITS } = tpl;
   const added = { materials: 0, services: 0, kits: 0 };
   const findByName = <T extends { name: string }>(rows: T[], names: string[]) => rows.find((r) => names.some((n) => norm(r.name) === norm(n)));
 
@@ -330,6 +340,8 @@ export async function syncDrywallTemplate(tx: Tx | typeof db, companyId: string)
   return { services: svcIds, materials: matIds, added };
 }
 
+export const DRYWALL: TemplateDef = { key: "drywall", label: "Drywall", materials: MATERIALS, services: SERVICES, kits: KITS };
+
 /** Empresa nova: catálogo completo. */
 export const applyDrywallTemplate = syncDrywallTemplate;
 
@@ -348,3 +360,11 @@ export async function createDefaultDepartments(tx: Tx | typeof db, companyId: st
   await tx.insert(schema.departments).values(DEFAULT_DEPARTMENTS.map((name, i) => ({ companyId, name, sortOrder: i })));
 }
 
+/** Todos os catálogos prontos, na ordem em que aparecem. */
+export const TEMPLATES: TemplateDef[] = [DRYWALL, PINTURA, PISOS, GESSO, ELETRICA, HIDRAULICA];
+export const templateByKey = (k: string) => TEMPLATES.find((t) => t.key === k);
+/** Serviços do catálogo que a empresa ainda não tem (comparando pelo nome e nomes antigos). */
+export function missingServices(tpl: TemplateDef, haveNames: string[]) {
+  const have = new Set(haveNames.map((n) => n.trim().toLowerCase()));
+  return tpl.services.filter((s) => ![s.name, ...(s.aliases ?? [])].some((n) => have.has(n.toLowerCase()))).map((s) => s.name);
+}

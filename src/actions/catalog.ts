@@ -9,7 +9,7 @@ import { deleteKit, importMaterialRows, importMaterialsCsv, saveKit, saveMateria
 import { readXlsx } from "@/server/spreadsheet";
 import { cleanupOrphanAssets, storeImage } from "@/server/settings";
 import { parseMoneyToCents, parseDecimal } from "@/lib/calc";
-import { syncDrywallTemplate } from "@/server/templates";
+import { syncTemplate, templateByKey } from "@/server/templates";
 import { audit } from "@/server/audit";
 
 const OWNER = ["OWNER"] as const;
@@ -97,12 +97,14 @@ export async function deleteKitAction(_: unknown, fd: FormData): Promise<ActionR
   });
 }
 
-/** Adiciona os serviços, kits e materiais do catálogo padrão de drywall que a empresa ainda não tem. */
-export async function completeCatalogAction(_: unknown, _fd: FormData): Promise<ActionResult<{ services: number; kits: number; materials: number }>> {
+/** Adiciona os serviços, kits e materiais de um catálogo pronto (drywall, pintura, pisos…) que a empresa ainda não tem. */
+export async function completeCatalogAction(_: unknown, fd: FormData): Promise<ActionResult<{ services: number; kits: number; materials: number }>> {
   return run(async () => {
     const ctx = await companyAction([...OWNER]);
-    const { added } = await db.transaction((tx) => syncDrywallTemplate(tx, ctx.companyId));
-    await audit(ctx, "catalog.complete", "company", ctx.companyId, added);
+    const tpl = templateByKey(String(fd.get("area") || "drywall"));
+    if (!tpl) throw new ActionError("Catálogo não encontrado.");
+    const { added } = await db.transaction((tx) => syncTemplate(tx, ctx.companyId, tpl));
+    await audit(ctx, "catalog.complete", "company", ctx.companyId, { area: tpl.key, ...added });
     revalidatePath("/app/catalogo");
     revalidatePath("/app/catalogo/kits");
     revalidatePath("/app/catalogo/materiais");

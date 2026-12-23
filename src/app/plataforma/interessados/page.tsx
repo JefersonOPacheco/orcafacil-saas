@@ -1,7 +1,7 @@
 import { listLeads } from "@/server/vitrine";
 import { Badge, Card, Empty, PageHeader, formatDate } from "@/components/ui";
 import { ActionForm, SubmitButton } from "@/components/forms";
-import { updateLeadAction } from "@/actions/vitrine";
+import { rewardReferralAction, updateLeadAction } from "@/actions/vitrine";
 import { waLink } from "@/lib/vitrine-schema";
 import { formatPhone } from "@/lib/br";
 
@@ -40,6 +40,7 @@ export default async function LeadsPage() {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 font-medium">
                           {l.name} {l.company && <span className="text-slate-500">· {l.company}</span>}
+                          {l.referrerName && <Badge tone="amber">🎁 Indicado por {l.referrerName}</Badge>}
                         </div>
                         <div className="text-xs text-slate-500">
                           {[formatPhone(l.phone), l.email, l.city, l.teamSize && `${l.teamSize} pessoas`].filter(Boolean).join(" · ")} · {formatDate(l.createdAt, true)}
@@ -62,6 +63,24 @@ export default async function LeadsPage() {
                             </a>
                           )}
                         </div>
+                        {l.referrerName && (
+                          <div className="rounded-lg bg-amber-50 p-3 text-amber-900 ring-1 ring-amber-200">
+                            <div className="font-medium">Indicação de {l.referrerName}</div>
+                            {l.referralRewardedAt ? (
+                              <p className="text-xs">Mês grátis já dado em {formatDate(l.referralRewardedAt)}.</p>
+                            ) : (
+                              <>
+                                <p className="text-xs">Quando este interessado virar cliente pagante, dê o mês grátis: soma 30 dias ao “pago até” de {l.referrerName}.</p>
+                                <ActionForm action={rewardReferralAction} resultText="Pronto: {company} pago até {paidUntil}." className="mt-2">
+                                  <input type="hidden" name="id" value={l.id} />
+                                  <SubmitButton className="btn-secondary btn-sm" pendingText="Dando...">
+                                    Dar 1 mês grátis para quem indicou
+                                  </SubmitButton>
+                                </ActionForm>
+                              </>
+                            )}
+                          </div>
+                        )}
                       </div>
                       <ActionForm action={updateLeadAction} success="Salvo." className="space-y-2">
                         <input type="hidden" name="id" value={l.id} />
