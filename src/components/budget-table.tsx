@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClickableRow } from "@/components/clickable-row";
 import { Badge, formatDate } from "./ui";
 import { effectiveStatus, statusLabel, statusTone, type BudgetStatus } from "@/lib/budget-status";
 import { formatMoney, formatNumber, unitShort } from "@/lib/calc";
@@ -72,7 +73,7 @@ export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; sho
           {rows.map((r) => {
             const st = effectiveStatus(r);
             return (
-              <tr key={r.id} className="hover:bg-slate-50">
+              <ClickableRow key={r.id} href={`/app/orcamentos/${r.id}`} className="hover:bg-slate-50">
                 <td className="font-mono text-xs text-slate-500">
                   <Link href={`/app/orcamentos/${r.id}`} className="hover:text-brand">
                     #{r.number}
@@ -100,7 +101,7 @@ export function BudgetTable({ rows, showOwner = true }: { rows: BudgetRow[]; sho
                 </td>
                 <td className="text-right font-medium tabular-nums">{r.totalCents ? formatMoney(r.totalCents) : "—"}</td>
                 <td className="hidden text-slate-500 sm:table-cell">{formatDate(r.createdAt)}</td>
-              </tr>
+              </ClickableRow>
             );
           })}
         </tbody>

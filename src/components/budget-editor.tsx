@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useUnsavedGuard } from "./unsaved-guard";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -149,6 +150,7 @@ export function BudgetEditor({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const guard = useUnsavedGuard();
 
   // Cliente
   const [clientMode, setClientMode] = useState<"existing" | "new">(
@@ -568,13 +570,14 @@ export function BudgetEditor({
         setError(r.error);
         return;
       }
+      guard.clear();
       router.push(`/app/orcamentos/${r.id}`);
       router.refresh();
     });
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
+    <div className="grid gap-6 lg:grid-cols-3" onInput={guard.mark}>
       <div className="space-y-6 lg:col-span-2">
         {initial.requestMessage && (
           <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">

@@ -13,6 +13,16 @@ export const metadata = { title: "Busca" };
 
 const LIMIT = 8;
 
+/** Campo de busca da própria página (no celular o topo não tem campo). */
+function SearchBox({ q, autoFocus }: { q: string; autoFocus?: boolean }) {
+  return (
+    <form action="/app/busca" role="search" className="mb-6 flex gap-2">
+      <input name="q" type="search" defaultValue={q} autoFocus={autoFocus} aria-label="Buscar" placeholder="Nome, telefone, e-mail, nº do orçamento ou obra" className="input flex-1" />
+      <button className="btn-primary shrink-0">Buscar</button>
+    </form>
+  );
+}
+
 /** Busca do topo: orçamentos, clientes e obras que a pessoa pode ver. */
 export default async function SearchPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const ctx = await requireCompany();
@@ -23,6 +33,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
     return (
       <>
         <PageHeader title="Busca" />
+        <SearchBox q={q} autoFocus />
         <Empty title="Digite pelo menos 2 letras" text="Busque pelo nome, telefone ou e-mail do cliente, pelo número do orçamento ou pelo nome da obra." />
       </>
     );
@@ -41,6 +52,7 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <PageHeader title={`Resultados para “${q}”`} subtitle={total ? undefined : "Nada encontrado."} />
+      <SearchBox q={q} />
       {total === 0 && <Empty title="Nada encontrado" text="Confira se o nome está certo ou tente só uma parte dele (ex.: o sobrenome)." />}
       <div className="space-y-6">
         {budgets.length > 0 && (

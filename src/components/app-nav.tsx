@@ -174,3 +174,59 @@ export function MobileNav({
     </>
   );
 }
+
+/** Barra de atalhos fixa no rodapé do celular: as telas mais usadas a um toque, com o "Novo orçamento" no meio. */
+export function BottomNav({ items, newHref }: { items: NavItem[]; newHref?: string }) {
+  const path = usePathname();
+  const isActive = (href: string) => (href === "/app" ? path === "/app" : path.startsWith(href));
+  // No editor de orçamento a tela precisa de espaço (e tem os próprios botões de salvar).
+  if (path.startsWith("/app/orcamentos/novo") || path.endsWith("/editar")) return null;
+  const half = Math.ceil(items.length / 2);
+  const cell = (i: NavItem) => (
+    <Link
+      key={i.href}
+      href={i.href}
+      aria-current={isActive(i.href) ? "page" : undefined}
+      className={`relative flex flex-1 flex-col items-center justify-center gap-0.5 py-1.5 text-[11px] font-medium ${isActive(i.href) ? "text-brand" : "text-slate-500"}`}
+    >
+      <Icon name={i.icon} className="h-5 w-5" />
+      <span className="max-w-full truncate px-1">{i.label}</span>
+      {!!i.badge && <span className="absolute right-[calc(50%-1.2rem)] top-1 min-w-4 rounded-full bg-amber-500 px-1 text-center text-[10px] font-bold leading-4 text-white">{i.badge > 9 ? "9+" : i.badge}</span>}
+    </Link>
+  );
+  return (
+    <nav aria-label="Atalhos" className="no-print fixed inset-x-0 bottom-0 z-30 flex items-stretch border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_16px_rgba(15,23,42,0.06)] lg:hidden">
+      {items.slice(0, half).map(cell)}
+      {newHref && (
+        <div className="flex flex-1 items-center justify-center">
+          <Link href={newHref} aria-label="Novo orçamento" title="Novo orçamento" className="-mt-5 grid h-12 w-12 place-items-center rounded-full bg-brand text-white shadow-lg shadow-slate-900/20 ring-4 ring-white">
+            <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden>
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+          </Link>
+        </div>
+      )}
+      {items.slice(half).map(cell)}
+    </nav>
+  );
+}
+
+/** Atalho de teclado: "/" ou Ctrl+K levam direto para a busca do topo. */
+export function SearchShortcut() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+      const isK = (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k";
+      if (!isK && (e.key !== "/" || typing)) return;
+      const input = document.getElementById("busca-topo") as HTMLInputElement | null;
+      if (!input || input.offsetParent === null) return;
+      e.preventDefault();
+      input.focus();
+      input.select();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return null;
+}

@@ -22,7 +22,7 @@ function useSaver(fn: (p: unknown) => Promise<{ ok: boolean; error?: string }>) 
 
 function SaveBar({ pending, msg, onSave, label = "Salvar" }: { pending: boolean; msg: { ok: boolean; text: string } | null; onSave: () => void; label?: string }) {
   return (
-    <div className="sticky bottom-0 z-10 -mx-5 -mb-5 mt-6 flex items-center gap-3 rounded-b-xl border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur">
+    <div className="sticky bottom-[calc(4rem+env(safe-area-inset-bottom))] z-10 -mx-5 lg:bottom-0 -mb-5 mt-6 flex items-center gap-3 rounded-b-xl border-t border-slate-200 bg-white/95 px-5 py-3 backdrop-blur">
       <button type="button" className="btn-primary" onClick={onSave} disabled={pending}>
         {pending ? "Salvando..." : label}
       </button>

@@ -71,7 +71,7 @@ export default async function PublicProposal({ params }: { params: Promise<{ tok
         <ProposalView budget={budget} settings={settings} companyName={company.name} />
 
         {budget.status === "SENT" && !expired && (
-          <section className="no-print card p-6">
+          <section id="aprovar" className="no-print card scroll-mt-6 p-6">
             <h2 className="text-lg font-semibold">Aprovar proposta</h2>
             <p className="mb-5 mt-1 text-sm text-slate-600">Valor total: {formatMoney(budget.totalCents)} · válida até {formatDate(budget.expiresAt)}</p>
             <SignForm token={token} defaultName={budget.client?.name ?? ""} total={formatMoney(budget.totalCents)} />
@@ -87,6 +87,23 @@ export default async function PublicProposal({ params }: { params: Promise<{ tok
           </p>
         )}
       </div>
+      {budget.status === "SENT" && !expired && (
+        <>
+          <div className="h-20" aria-hidden />
+          {/* Barra fixa: o cliente vê o total e vai direto para a assinatura, sem procurar no fim da página. */}
+          <div className="no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_20px_rgba(0,0,0,0.08)]">
+            <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 sm:px-6">
+              <div className="min-w-0 leading-tight">
+                <div className="text-xs text-slate-500">Valor total</div>
+                <div className="truncate text-lg font-bold text-slate-900">{formatMoney(budget.totalCents)}</div>
+              </div>
+              <a href="#aprovar" className="shrink-0 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white shadow-md hover:opacity-90">
+                Aprovar proposta
+              </a>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   );
 }

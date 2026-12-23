@@ -6,7 +6,7 @@ import { getSettings } from "@/server/settings";
 import { getStats } from "@/server/budgets";
 import { themeCssVars } from "@/lib/site-schema";
 import { ROLE_LABEL } from "@/lib/budget-status";
-import { Icon, MobileNav, type NavItem } from "@/components/app-nav";
+import { Icon, MobileNav, type NavItem, BottomNav, SearchShortcut } from "@/components/app-nav";
 import { CollapsibleSidebar, UserMenu } from "@/components/app-shell";
 import { formatDocument } from "@/lib/br";
 import { collaboratorPerms } from "@/server/permissions";
@@ -72,10 +72,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const switchHref = companies.length > 1 ? "/escolher-empresa" : undefined;
   const doc = formatDocument(settings.business.document);
   const accent = platform.color;
+  // Atalhos do rodapé no celular: até 4 telas principais + botão de novo orçamento.
+  const pick = (h: string) => items.find((i) => i.href === h);
+  const bottomItems = ["/app", "/app/orcamentos", "/app/obras", "/app/clientes", "/app/agenda"].map(pick).filter((i): i is NavItem => !!i).slice(0, 3);
+  bottomItems.push({ href: "/app/busca", label: "Buscar", icon: "search" });
+  const shortLabel: Record<string, string> = { "/app": "Início", "/app/agenda": "Agenda" };
+  const bottom = bottomItems.map((i) => ({ ...i, label: shortLabel[i.href] ?? i.label }));
 
   return (
     <div style={themeCssVars(settings.theme) as React.CSSProperties} className="min-h-screen bg-slate-50">
       <RefreshOnFocus />
+      <SearchShortcut />
       {/* Sem efeito de vidro (backdrop-blur) aqui: ele prende a gaveta do menu do celular dentro do topo. */}
       <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white">
         {/* Linha fina na cor da marca do OrçaFácil */}
@@ -100,9 +107,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               <span className="sr-only">Buscar</span>
               <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
+                id="busca-topo"
                 name="q"
                 type="search"
-                placeholder="Buscar clientes, orçamentos, obras…"
+                placeholder="Buscar clientes, orçamentos, obras…  (tecla /)"
                 className="h-10 w-full rounded-full border border-transparent bg-slate-100 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 hover:bg-slate-200/60 focus:border-slate-300 focus:bg-white focus:ring-4 focus:ring-slate-100"
               />
             </label>
@@ -144,10 +152,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             ) : undefined
           }
         />
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <main className="min-w-0 flex-1 px-4 pb-24 pt-6 sm:px-6 lg:px-10 lg:py-8">
           <div className="mx-auto max-w-6xl">{children}</div>
         </main>
       </div>
+      <BottomNav items={bottom} newHref={perms.budgets ? "/app/orcamentos/novo" : undefined} />
     </div>
   );
 }

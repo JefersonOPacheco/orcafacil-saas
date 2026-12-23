@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClickableRow } from "@/components/clickable-row";
 import { listCompanies } from "@/server/platform";
 import {
   Badge,
@@ -124,7 +125,7 @@ export default async function PlatformPage() {
                   </thead>
                   <tbody>
                     {companies.map((c) => (
-                      <tr key={c.id}>
+                      <ClickableRow key={c.id} href={`/plataforma/${c.id}`} className="hover:bg-slate-50">
                         <td>
                           <Link
                             href={`/plataforma/${c.id}`}
@@ -194,7 +195,7 @@ export default async function PlatformPage() {
                             )}
                           </div>
                         </td>
-                      </tr>
+                      </ClickableRow>
                     ))}
                   </tbody>
                 </table>

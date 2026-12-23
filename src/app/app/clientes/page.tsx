@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ClickableRow } from "@/components/clickable-row";
 import { requireCompany } from "@/server/auth";
 import { listClients } from "@/server/clients-projects";
 import { Card, Empty, PageHeader, formatDate } from "@/components/ui";
@@ -43,7 +44,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
               </thead>
               <tbody>
                 {rows.map((c) => (
-                  <tr key={c.id} className="hover:bg-slate-50">
+                  <ClickableRow key={c.id} href={`/app/clientes/${c.id}`} className="hover:bg-slate-50">
                     <td>
                       <Link href={`/app/clientes/${c.id}`} className="font-medium hover:text-brand">
                         {c.name}
@@ -53,7 +54,7 @@ export default async function ClientsPage({ searchParams }: { searchParams: Prom
                     <td className="hidden text-slate-600 md:table-cell">{c.address?.city ?? "—"}</td>
                     <td className="text-right tabular-nums">{c.budgets}</td>
                     <td className="hidden text-slate-500 sm:table-cell">{formatDate(c.createdAt)}</td>
-                  </tr>
+                  </ClickableRow>
                 ))}
               </tbody>
             </table>

@@ -24,6 +24,14 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 ## Decisão sobre o teste grátis
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
+## Feito em 23/12/2026 (navegação)
+- Barra de atalhos no rodapé do celular com botão "+" para novo orçamento.
+- Busca funcionando no celular (campo na própria tela) e atalho "/" no computador.
+- Tela de "carregando" ao clicar nos menus (antes parecia travado).
+- Clicar em qualquer parte da linha abre o orçamento/cliente/empresa.
+- Aviso antes de sair do orçamento sem salvar.
+- Proposta do cliente com barra fixa "Valor total · Aprovar proposta".
+
 ## Feito em 20/12/2026 (preços e celulares)
 - Preços sugeridos colocados na página de vendas (Essencial R$ 97, Profissional R$ 197, extras R$ 49/mês, implantação R$ 397).
 - Celulares da página de vendas corrigidos (tela inteira, sem faixa preta, sem corte).
