@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useUnsavedGuard } from "./unsaved-guard";
+import { MeasureHelper } from "./measure-helper";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -151,6 +152,9 @@ export function BudgetEditor({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const guard = useUnsavedGuard();
+  // Partes que quase nunca mudam ficam recolhidas (abertas só se o orçamento já usa algo diferente do padrão).
+  const moreWork = !!(initial.siteNotes || (initial.workDays && initial.workDays.join() !== "1,2,3,4,5") || (initial.workStart && initial.workStart !== "08:00"));
+  const moreAdjust = !!(initial.notes || initial.discountPercent || initial.extraCents);
 
   // Cliente
   const [clientMode, setClientMode] = useState<"existing" | "new">(
@@ -425,8 +429,17 @@ export function BudgetEditor({
       return;
     }
     setError(null);
+    if (autoLines[lineKey]) {
+      // Trocar o kit padrão por outro: tira o automático e aplica o escolhido.
+      noAuto.current.add(lineKey);
+      setAutoLines((p) => {
+        const n = { ...p };
+        delete n[lineKey];
+        return n;
+      });
+    }
     setItems((prev) => {
-      const next = prev.map((i) => ({ ...i }));
+      const next = (autoLines[lineKey] ? prev.filter((i) => !i.fromKit?.startsWith(`${lineKey}:`)) : prev).map((i) => ({ ...i }));
       mergeKit(next, lineKey, kit, line.qty);
       return next;
     });
@@ -449,6 +462,70 @@ export function BudgetEditor({
       return next;
     });
     setKitQty(Object.fromEntries(lineInfo.map((l) => [l.key, l.qty])));
+  }
+
+  // Kit padrão automático: ao escolher o serviço e a quantidade, o primeiro kit do serviço entra sozinho
+  // e acompanha a metragem enquanto ninguém mexer nos materiais dele. Orçamentos antigos não são tocados.
+  const [autoLines, setAutoLines] = useState<Record<string, string>>({});
+  const noAuto = useRef<Set<string>>(new Set((initial.items ?? []).length ? lines.map((l) => l.key) : []));
+  /** Kit padrão do serviço: o que tem "padrão", "simples" ou "liso" no nome; senão o mais enxuto. */
+  const defaultKit = (serviceId: string) => {
+    const own = kits.filter((k) => k.serviceId === serviceId);
+    return own.find((k) => /padr[aã]o/i.test(k.name)) ?? own.find((k) => /simples|liso|básico|basico/i.test(k.name)) ?? [...own].sort((a, b) => a.rules.length - b.rules.length)[0];
+  };
+  const autoSig = lineInfo.map((l) => `${l.key}|${l.serviceId}|${l.qty}`).join(";");
+  useEffect(() => {
+    const rebuild: { lineKey: string; kit: Kit | null; qty: number }[] = [];
+    for (const l of lineInfo) {
+      if (noAuto.current.has(l.key)) continue;
+      const auto = autoLines[l.key];
+      const kit = l.serviceId ? defaultKit(l.serviceId) : undefined;
+      const hasKitItems = items.some((i) => i.fromKit?.startsWith(`${l.key}:`));
+      if (auto) {
+        const autoKit = kits.find((k) => k.id === auto);
+        if (!kit || !(l.qty > 0)) rebuild.push({ lineKey: l.key, kit: null, qty: 0 });
+        else if (autoKit?.serviceId !== l.serviceId || kitQty[l.key] !== l.qty) rebuild.push({ lineKey: l.key, kit, qty: l.qty });
+      } else if (kit && l.qty > 0 && !hasKitItems) rebuild.push({ lineKey: l.key, kit, qty: l.qty });
+    }
+    if (!rebuild.length) return;
+    setItems((prev) => {
+      let next = prev.map((i) => ({ ...i }));
+      for (const r of rebuild) {
+        // Tira o que esse kit tinha somado (inclusive em linhas compartilhadas com outro serviço) e soma de novo.
+        const old = autoLines[r.lineKey] ? kits.find((k) => k.id === autoLines[r.lineKey]) : undefined;
+        const oldQty = kitQty[r.lineKey];
+        if (old && oldQty > 0) {
+          for (const e of expandKit(oldQty, old.rules)) {
+            const it = next.find((i) => i.materialId === e.materialId && !i.fromKit?.startsWith(`${r.lineKey}:`));
+            if (it) it.quantity = String(Math.max(0, parseDecimal(it.quantity) - e.quantity)).replace(".", ",");
+          }
+        }
+        next = next.filter((i) => !i.fromKit?.startsWith(`${r.lineKey}:`));
+        if (r.kit) mergeKit(next, r.lineKey, r.kit, r.qty);
+      }
+      return next;
+    });
+    setKitQty((p) => ({ ...p, ...Object.fromEntries(rebuild.map((r) => [r.lineKey, r.qty])) }));
+    setAutoLines((p) => {
+      const n = { ...p };
+      for (const r of rebuild) {
+        if (r.kit) n[r.lineKey] = r.kit.id;
+        else delete n[r.lineKey];
+      }
+      return n;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSig]);
+  /** A pessoa mexeu nos materiais: a partir daí o kit dessa linha não muda mais sozinho. */
+  function stopAuto(fromKit?: string) {
+    const lineKey = fromKit?.split(":")[0];
+    if (!lineKey || !autoLines[lineKey]) return;
+    noAuto.current.add(lineKey);
+    setAutoLines((p) => {
+      const n = { ...p };
+      delete n[lineKey];
+      return n;
+    });
   }
 
   const [addMat, setAddMat] = useState("");
@@ -507,8 +584,10 @@ export function BudgetEditor({
   const discountTooHigh =
     role === "COLLABORATOR" && parseDecimal(discount) > maxDiscount;
 
-  function save() {
+  function save(sendAfter = false) {
     setError(null);
+    if (sendAfter && (!startDate || !endDate))
+      return setError("Para enviar ao cliente, preencha o início e o término previstos (5. Prazo).");
     if (clientMode === "existing" && !client)
       return setError("Escolha um cliente ou cadastre um novo.");
     if (clientMode === "new" && newClient.name.trim().length < 2)
@@ -571,7 +650,7 @@ export function BudgetEditor({
         return;
       }
       guard.clear();
-      router.push(`/app/orcamentos/${r.id}`);
+      router.push(`/app/orcamentos/${r.id}${sendAfter ? "?enviar=1" : ""}`);
       router.refresh();
     });
   }
@@ -707,6 +786,16 @@ export function BudgetEditor({
                 ) : (
                   <span className="hidden sm:block" />
                 )}
+                {l.service && (
+                  <MeasureHelper
+                    key={`${l.key}-${l.service.unit}`}
+                    unit={l.service.unit}
+                    onApply={(v) => {
+                      guard.mark();
+                      updateLine(l.key, { quantity: v });
+                    }}
+                  />
+                )}
                 {l.service && l.qty > 0 && (
                   <p className="text-sm text-slate-600 sm:col-span-3">
                     {formatNumber(l.qty)} {unitShort(l.service.unit)} ×{" "}
@@ -819,17 +908,28 @@ export function BudgetEditor({
                           : ""}
                       </div>
                     }
+                    {autoLines[l.key] && (
+                      <p className="mb-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+                        ✓ Kit padrão aplicado sozinho. Os materiais acompanham a quantidade do serviço. Para usar outro kit, toque nele.
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-2">
                       {kitsFor(l.serviceId).map((k) => (
                         <button
                           key={k.id}
                           type="button"
-                          onClick={() => applyKit(l.key, k)}
-                          className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-left text-sm hover:border-brand hover:bg-brand/5"
+                          onClick={() => autoLines[l.key] !== k.id && applyKit(l.key, k)}
+                          aria-pressed={autoLines[l.key] === k.id}
+                          className={cn(
+                            "rounded-lg border px-3 py-2 text-left text-sm",
+                            autoLines[l.key] === k.id
+                              ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-400"
+                              : "border-slate-200 bg-white hover:border-brand hover:bg-brand/5",
+                          )}
                           title={k.description}
                         >
                           <span className="block font-medium">
-                            + {kitLabel(k.name, l.service?.name)}
+                            {autoLines[l.key] === k.id ? "✓" : "+"} {kitLabel(k.name, l.service?.name)}
                           </span>
                           <span className="text-xs text-slate-500">
                             {k.rules.length} materiais
@@ -912,19 +1012,20 @@ export function BudgetEditor({
                       </td>
                       <td>
                         <input
-                          className="input px-2 py-1"
+                          className="input w-16 min-w-[4rem] px-2 py-1 sm:w-20"
                           inputMode="decimal"
                           value={it.quantity}
                           aria-label={`Quantidade de ${it.name}`}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            stopAuto(it.fromKit);
                             setItems((p) =>
                               p.map((x, i) =>
                                 i === idx
                                   ? { ...x, quantity: e.target.value }
                                   : x,
                               ),
-                            )
-                          }
+                            );
+                          }}
                         />
                       </td>
                       <td>
@@ -965,9 +1066,10 @@ export function BudgetEditor({
                           type="button"
                           className="text-slate-400 hover:text-red-600"
                           aria-label={`Remover ${it.name}`}
-                          onClick={() =>
-                            setItems((p) => p.filter((_, i) => i !== idx))
-                          }
+                          onClick={() => {
+                            stopAuto(it.fromKit);
+                            setItems((p) => p.filter((_, i) => i !== idx));
+                          }}
                         >
                           ✕
                         </button>
@@ -1271,6 +1373,15 @@ export function BudgetEditor({
               min={startDate || undefined}
             />
           </div>
+          <QuickDates
+            startDate={startDate}
+            workDays={workDays}
+            onStart={(d) => {
+              setStartDate(d);
+              if (endDate && endDate < d) setEndDate("");
+            }}
+            onEnd={setEndDate}
+          />
           {period && (
             <div
               className={cn(
@@ -1301,6 +1412,13 @@ export function BudgetEditor({
               )}
             </div>
           )}
+          <details className="group mt-4" open={moreWork}>
+            <summary className="cursor-pointer select-none text-sm font-medium text-brand">
+              Dias, horário e detalhes do local{" "}
+              <span className="font-normal text-slate-500">
+                ({workDays.map((d) => WEEK[d]).join(", ")} · {workStart}–{workEnd})
+              </span>
+            </summary>
           <div className="mt-4">
             <span className="label">Dias de trabalho na obra</span>
             <div className="flex flex-wrap gap-2">
@@ -1372,9 +1490,16 @@ export function BudgetEditor({
               placeholder="Ex.: condomínio permite barulho das 9h às 17h; cadastrar a equipe na portaria; usar o elevador de serviço; vaga para descarga."
             />
           </label>
+          </details>
         </Section>
 
         <Section title="6. Ajustes e observações">
+          <details className="group" open={moreAdjust}>
+            <summary className="cursor-pointer select-none text-sm font-medium text-brand">
+              Desconto, valor adicional, validade e observações
+              <span className="font-normal text-slate-500"> (opcional · validade {validity || defaultValidity} dias)</span>
+            </summary>
+            <div className="mt-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Input
               label="Descrição do custo adicional"
@@ -1434,6 +1559,8 @@ export function BudgetEditor({
               placeholder="Prazo de execução, o que está incluso, condições..."
             />
           </label>
+            </div>
+          </details>
         </Section>
       </div>
 
@@ -1526,22 +1653,34 @@ export function BudgetEditor({
               {error}
             </p>
           )}
+          {role !== "COLLABORATOR" && (
+            <button
+              type="button"
+              className="btn mt-5 w-full bg-[#25D366] py-2.5 text-white hover:bg-[#1ebe57]"
+              onClick={() => save(true)}
+              disabled={pending}
+            >
+              {pending ? "Salvando..." : "Salvar e enviar ao cliente"}
+            </button>
+          )}
           <button
             type="button"
-            className="btn-primary mt-5 w-full py-2.5"
-            onClick={save}
+            className={cn(role !== "COLLABORATOR" ? "btn-secondary mt-2" : "btn-primary mt-5", "w-full py-2.5")}
+            onClick={() => save()}
             disabled={pending}
           >
             {pending
               ? "Salvando..."
               : initial.id
                 ? "Salvar alterações"
-                : "Salvar orçamento"}
+                : role !== "COLLABORATOR"
+                  ? "Só salvar (enviar depois)"
+                  : "Salvar orçamento"}
           </button>
           <p className="mt-2 text-center text-xs text-slate-500">
             {role === "COLLABORATOR"
               ? "Depois de salvar, envie para o gestor aprovar."
-              : "Depois de salvar, você pode enviar o link para o cliente assinar."}
+              : "“Salvar e enviar” já gera o link de assinatura e abre o botão do WhatsApp."}
           </p>
         </div>
       </aside>
@@ -1568,6 +1707,60 @@ function groupBy<T>(arr: T[], fn: (x: T) => string) {
     (acc[fn(x)] ??= []).push(x);
     return acc;
   }, {});
+}
+
+const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** Atalhos de data: um toque em vez de abrir o calendário (bem mais rápido no celular). */
+function QuickDates({ startDate, workDays, onStart, onEnd }: { startDate: string; workDays: number[]; onStart: (d: string) => void; onEnd: (d: string) => void }) {
+  const today = new Date();
+  const plus = (n: number) => {
+    const d = new Date(today);
+    d.setDate(d.getDate() + n);
+    return d;
+  };
+  const nextMonday = plus(((8 - today.getDay()) % 7) || 7);
+  const starts: [string, Date][] = [
+    ["Amanhã", plus(1)],
+    ["Próxima segunda", nextMonday],
+    ["Em 7 dias", plus(7)],
+    ["Em 15 dias", plus(15)],
+  ];
+  /** Conta só os dias de trabalho da obra (ex.: seg a sex). */
+  function endAfter(days: number) {
+    const d = new Date(`${startDate}T12:00:00`);
+    let left = days;
+    if (workDays.includes(d.getDay())) left--;
+    while (left > 0) {
+      d.setDate(d.getDate() + 1);
+      if (workDays.includes(d.getDay())) left--;
+    }
+    return isoDay(d);
+  }
+  const chip = "rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:border-brand hover:text-brand";
+  return (
+    <div className="mt-2 space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="text-xs text-slate-500">Início:</span>
+        {starts.map(([label, d]) => (
+          <button key={label} type="button" className={chip} onClick={() => onStart(isoDay(d))}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {startDate && workDays.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-slate-500">Duração:</span>
+          {[1, 2, 3, 5, 10, 15].map((n) => (
+            <button key={n} type="button" className={chip} onClick={() => onEnd(endAfter(n))}>
+              {n} {n === 1 ? "dia" : "dias"}
+            </button>
+          ))}
+          <span className="text-xs text-slate-400">de trabalho</span>
+        </div>
+      )}
+    </div>
+  );
 }
 
 function Section({

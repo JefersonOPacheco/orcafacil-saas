@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { emailProposalAction } from "@/actions/budgets";
 import { ActionForm, CopyField, SubmitButton } from "./forms";
@@ -43,6 +43,7 @@ export function SendPanel({
   label,
   className = "btn-primary",
   confirmText,
+  autoStart = false,
 }: {
   action: Act;
   id: string;
@@ -54,6 +55,8 @@ export function SendPanel({
   label: string;
   className?: string;
   confirmText?: string;
+  /** Gera o link sozinho ao abrir a tela (vindo do "Salvar e enviar"). */
+  autoStart?: boolean;
 }) {
   const router = useRouter();
   return (
@@ -65,9 +68,12 @@ export function SendPanel({
       render={(state) => {
         if (!state?.ok || typeof state.link !== "string")
           return (
-            <SubmitButton className={className} pendingText="Gerando link...">
-              {label}
-            </SubmitButton>
+            <>
+              {autoStart && !state && <AutoSubmit />}
+              <SubmitButton className={className} pendingText="Gerando link...">
+                {label}
+              </SubmitButton>
+            </>
           );
         const link = state.link;
         const digits = phone.replace(/\D/g, "");
@@ -98,4 +104,19 @@ export function SendPanel({
       <input type="hidden" name="id" value={id} />
     </ActionForm>
   );
+}
+
+/** Envia o formulário uma vez ao aparecer e rola a tela até ele (o link e o botão do WhatsApp aparecem ali). */
+function AutoSubmit() {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const form = ref.current?.closest("form");
+    if (!form || form.dataset.autoSent) return;
+    form.dataset.autoSent = "1";
+    form.requestSubmit();
+    form.scrollIntoView({ block: "center" });
+    // Tira o ?enviar=1 do endereço para não gerar outro link ao recarregar.
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+  return <span ref={ref} hidden />;
 }

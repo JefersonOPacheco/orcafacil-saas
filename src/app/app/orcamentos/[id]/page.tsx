@@ -36,7 +36,8 @@ const EVENT_LABEL: Record<string, string> = {
   viewed: "Cliente abriu a proposta",
 };
 
-export default async function BudgetPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function BudgetPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ enviar?: string }> }) {
+  const autoSend = (await searchParams).enviar === "1";
   const ctx = await requireCompany();
   const { id } = await params;
   const b = await getBudget(ctx, id);
@@ -160,7 +161,7 @@ export default async function BudgetPage({ params }: { params: Promise<{ id: str
               )}
 
               {isManager && ["DRAFT", "APPROVED", "REJECTED"].includes(b.status) && ready && (
-                <SendPanel action={sendBudgetAction} {...sendProps} label="Enviar ao cliente" className="btn-primary w-full" />
+                <SendPanel action={sendBudgetAction} {...sendProps} label="Enviar ao cliente" className="btn-primary w-full" autoStart={autoSend} />
               )}
 
               {isManager && b.status === "SENT" && (
