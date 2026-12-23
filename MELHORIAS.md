@@ -24,6 +24,12 @@ Lista combinada em 18/12/2026, da que mais ajuda a vender para a que menos.
 ## Decisão sobre o teste grátis
 A empresa de teste é criada pelo dono da plataforma (não haverá cadastro sozinho).
 
+## Feito em 23/12/2026 (central de ajuda)
+- Central de ajuda com 27 manuais passo a passo (cada perfil vê os seus), busca e atalho para a tela certa.
+- Lista de materiais do orçamento recolhida (abre com um toque).
+- Conserto: no celular a tela do orçamento ficava mais larga e o topo parecia cortado.
+- Ideia: vídeos curtos ou prints dentro dos manuais.
+
 ## Feito em 23/12/2026 (orçamento mais rápido)
 - Kit padrão aplicado sozinho e acompanhando a metragem.
 - Calculadora de medidas (paredes/cômodos com desconto de portas e janelas; trechos em metros).

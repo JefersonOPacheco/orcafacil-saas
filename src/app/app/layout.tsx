@@ -59,7 +59,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (ctx.role === "OWNER") items.push({ href: "/app/plano", label: "Meu plano", icon: "star" });
   const supportUnread = await unreadForCompany(ctx.companyId);
   const [companies, platform] = await Promise.all([userCompanies(ctx.userId), getPlatformBrand()]);
-  items.push({ href: "/app/suporte", label: "Suporte", icon: "help", badge: supportUnread });
+  items.push({ href: "/app/ajuda", label: "Central de ajuda", icon: "book" }, { href: "/app/suporte", label: "Suporte", icon: "chat", badge: supportUnread });
 
   // No celular o menu também leva à conta e à plataforma (no computador, ficam no menu da pessoa, no topo).
   const mobileItems: NavItem[] = [...items, { href: "/app/perfil", label: "Minha conta", icon: "user" }];
@@ -132,7 +132,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                 </Link>
               )}
             </div>
-            <Link href="/app/suporte" className="relative grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Ajuda e suporte" title="Ajuda e suporte">
+            <Link href="/app/ajuda" className="relative grid h-10 w-10 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-800" aria-label="Central de ajuda" title="Central de ajuda">
               <Icon name="help" className="h-5 w-5" />
               {supportUnread > 0 && <span className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-amber-500 ring-2 ring-white" />}
             </Link>

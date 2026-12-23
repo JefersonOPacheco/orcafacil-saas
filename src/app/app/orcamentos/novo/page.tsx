@@ -14,7 +14,15 @@ export default async function NewBudgetPage({ searchParams }: { searchParams: Pr
   const client = cliente ? await getClient(ctx, cliente) : null;
   return (
     <>
-      <PageHeader title="Novo orçamento" back={{ href: "/app/orcamentos", label: "Orçamentos" }} />
+      <PageHeader
+        title="Novo orçamento"
+        back={{ href: "/app/orcamentos", label: "Orçamentos" }}
+        actions={
+          <Link href="/app/ajuda/novo-orcamento" className="text-sm font-medium text-brand hover:underline">
+            ? Como fazer um orçamento
+          </Link>
+        }
+      />
       {data.services.length === 0 ? (
         <Alert tone="warning">
           Cadastre pelo menos um serviço antes de criar orçamentos.{" "}

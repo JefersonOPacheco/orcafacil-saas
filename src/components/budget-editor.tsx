@@ -528,6 +528,8 @@ export function BudgetEditor({
     });
   }
 
+  // Lista de materiais começa recolhida (o kit já monta tudo); abre com um toque para conferir ou editar.
+  const [showItems, setShowItems] = useState(false);
   const [addMat, setAddMat] = useState("");
   const [addMatQty, setAddMatQty] = useState("1");
   const [custom, setCustom] = useState({
@@ -656,8 +658,8 @@ export function BudgetEditor({
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3" onInput={guard.mark}>
-      <div className="space-y-6 lg:col-span-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" onInput={guard.mark}>
+      <div className="min-w-0 space-y-6 lg:col-span-2">
         {initial.requestMessage && (
           <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">
             <div className="font-semibold">Mensagem do cliente pelo site</div>
@@ -982,6 +984,25 @@ export function BudgetEditor({
               )}
             </div>
           )}
+          {items.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowItems(!showItems)}
+              aria-expanded={showItems}
+              className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left text-sm hover:border-slate-300"
+            >
+              <span className="min-w-0">
+                <span className="font-semibold text-slate-900">Lista de materiais</span>{" "}
+                <span className="text-slate-500">({items.length} {items.length === 1 ? "item" : "itens"})</span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {!clientBuys && <strong className="tabular-nums text-slate-900">{formatMoney(totals.materialsCents)}</strong>}
+                <span className="font-medium text-brand">{showItems ? "Fechar ▴" : "Ver e editar ▾"}</span>
+              </span>
+            </button>
+          )}
+          {(showItems || items.length === 0) && (
+            <div className={items.length ? "mt-3" : ""}>
           {items.length > 0 ? (
             <div className="overflow-x-auto rounded-lg border border-slate-200">
               <table className="table-base">
@@ -1180,6 +1201,8 @@ export function BudgetEditor({
               </div>
             </div>
           </div>
+            </div>
+          )}
           {!clientBuys && (
             <div className="mt-5 grid gap-4 border-t border-slate-100 pt-5">
               <div>
@@ -1564,7 +1587,7 @@ export function BudgetEditor({
         </Section>
       </div>
 
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <div className="card p-5">
           <h2 className="text-sm font-semibold text-slate-800">Resumo</h2>
           <dl className="mt-4 space-y-2 text-sm">
