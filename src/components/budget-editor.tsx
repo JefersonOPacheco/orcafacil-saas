@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useUnsavedGuard } from "./unsaved-guard";
 import { MeasureHelper } from "./measure-helper";
+import { AgendaPopup } from "./agenda-popup";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -152,6 +153,9 @@ export function BudgetEditor({
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const guard = useUnsavedGuard();
+  const [agendaOpen, setAgendaOpen] = useState(false);
+  // Cliente já cadastrado: o endereço vem do cadastro e fica recolhido (abre em "Alterar").
+  const [addrOpen, setAddrOpen] = useState(false);
   // Partes que quase nunca mudam ficam recolhidas (abertas só se o orçamento já usa algo diferente do padrão).
   const moreWork = !!(initial.siteNotes || (initial.workDays && initial.workDays.join() !== "1,2,3,4,5") || (initial.workStart && initial.workStart !== "08:00"));
   const moreAdjust = !!(initial.notes || initial.discountPercent || initial.extraCents);
@@ -657,8 +661,31 @@ export function BudgetEditor({
     });
   }
 
+  const addrSummary = [
+    [address.street, address.number].filter(Boolean).join(", "),
+    address.complement,
+    address.district,
+    [address.city, address.state].filter(Boolean).join("/"),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const addrCollapsed = clientMode === "existing" && !!client && !addrOpen && !!(address.street || address.city || address.district || address.zip);
+
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3" onInput={guard.mark}>
+      <AgendaPopup
+        open={agendaOpen}
+        onClose={() => setAgendaOpen(false)}
+        startDate={startDate}
+        endDate={endDate}
+        workDays={workDays}
+        budgetId={initial.id}
+        onPickStart={(d) => {
+          guard.mark();
+          setStartDate(d);
+          if (endDate && endDate < d) setEndDate("");
+        }}
+      />
       <div className="min-w-0 space-y-6 lg:col-span-2">
         {initial.requestMessage && (
           <div className="rounded-xl border border-violet-200 bg-violet-50 p-4 text-sm text-violet-900">
@@ -734,7 +761,22 @@ export function BudgetEditor({
         </Section>
 
         <Section title="2. Endereço da obra">
-          <AddressFields value={address} onChange={setAddress} />
+          {addrCollapsed ? (
+            <button
+              type="button"
+              onClick={() => setAddrOpen(true)}
+              aria-expanded={false}
+              className="flex w-full items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-left text-sm hover:border-slate-300"
+            >
+              <span className="min-w-0">
+                <span className="block text-slate-900">{addrSummary}</span>
+                <span className="block text-xs text-slate-500">Endereço do cadastro do cliente</span>
+              </span>
+              <span className="shrink-0 font-medium text-brand">Alterar ▾</span>
+            </button>
+          ) : (
+            <AddressFields value={address} onChange={setAddress} />
+          )}
         </Section>
 
         <Section title={lines.length > 1 ? "3. Serviços" : "3. Serviço"}>
@@ -1337,14 +1379,11 @@ export function BudgetEditor({
                     {distPending ? "Calculando..." : "📍 Calcular distância"}
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">
-                  {planning.freightPerKm > 0
-                    ? `${formatMoney(Math.round(planning.freightPerKm * 100))} por km${planning.freightRoundTrip ? ", ida e volta" : ""}${planning.freightMin > 0 ? `, mínimo de ${formatMoney(Math.round(planning.freightMin * 100))}` : ""}. Os km e o valor do frete podem ser ajustados à mão.`
-                    : "Sem valor por km cadastrado: digite o frete à mão" +
-                      (planning.isOwner
-                        ? " ou configure em Configurações da empresa."
-                        : ".")}
-                </p>
+                {planning.freightPerKm <= 0 && (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Sem valor por km cadastrado: digite o frete à mão{planning.isOwner ? " ou configure em Configurações da empresa." : "."}
+                  </p>
+                )}
                 {distMsg && (
                   <p
                     className={cn(
@@ -1396,15 +1435,9 @@ export function BudgetEditor({
               min={startDate || undefined}
             />
           </div>
-          <QuickDates
-            startDate={startDate}
-            workDays={workDays}
-            onStart={(d) => {
-              setStartDate(d);
-              if (endDate && endDate < d) setEndDate("");
-            }}
-            onEnd={setEndDate}
-          />
+          <button type="button" onClick={() => setAgendaOpen(true)} className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline">
+            📅 Ver agenda das obras e escolher a data
+          </button>
           {period && (
             <div
               className={cn(
@@ -1423,16 +1456,9 @@ export function BudgetEditor({
                   : `Agenda livre nesse período (${period.workingDays} dias de trabalho).`}
               {period.proposals > 0 &&
                 ` Há propostas enviadas que também usam ${period.proposals === 1 ? "1 desses dias" : `${period.proposals} desses dias`}.`}{" "}
-              {planning.canSeeAgenda && (
-                <a
-                  href={`/app/agenda?mes=${startDate.slice(0, 7)}`}
-                  target="_blank"
-                  rel="noopener"
-                  className="font-medium underline"
-                >
-                  Ver agenda
-                </a>
-              )}
+              <button type="button" onClick={() => setAgendaOpen(true)} className="font-medium underline">
+                Ver agenda
+              </button>
             </div>
           )}
           <details className="group mt-4" open={moreWork}>
@@ -1730,60 +1756,6 @@ function groupBy<T>(arr: T[], fn: (x: T) => string) {
     (acc[fn(x)] ??= []).push(x);
     return acc;
   }, {});
-}
-
-const isoDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** Atalhos de data: um toque em vez de abrir o calendário (bem mais rápido no celular). */
-function QuickDates({ startDate, workDays, onStart, onEnd }: { startDate: string; workDays: number[]; onStart: (d: string) => void; onEnd: (d: string) => void }) {
-  const today = new Date();
-  const plus = (n: number) => {
-    const d = new Date(today);
-    d.setDate(d.getDate() + n);
-    return d;
-  };
-  const nextMonday = plus(((8 - today.getDay()) % 7) || 7);
-  const starts: [string, Date][] = [
-    ["Amanhã", plus(1)],
-    ["Próxima segunda", nextMonday],
-    ["Em 7 dias", plus(7)],
-    ["Em 15 dias", plus(15)],
-  ];
-  /** Conta só os dias de trabalho da obra (ex.: seg a sex). */
-  function endAfter(days: number) {
-    const d = new Date(`${startDate}T12:00:00`);
-    let left = days;
-    if (workDays.includes(d.getDay())) left--;
-    while (left > 0) {
-      d.setDate(d.getDate() + 1);
-      if (workDays.includes(d.getDay())) left--;
-    }
-    return isoDay(d);
-  }
-  const chip = "rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700 hover:border-brand hover:text-brand";
-  return (
-    <div className="mt-2 space-y-2">
-      <div className="flex flex-wrap items-center gap-1.5">
-        <span className="text-xs text-slate-500">Início:</span>
-        {starts.map(([label, d]) => (
-          <button key={label} type="button" className={chip} onClick={() => onStart(isoDay(d))}>
-            {label}
-          </button>
-        ))}
-      </div>
-      {startDate && workDays.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-slate-500">Duração:</span>
-          {[1, 2, 3, 5, 10, 15].map((n) => (
-            <button key={n} type="button" className={chip} onClick={() => onEnd(endAfter(n))}>
-              {n} {n === 1 ? "dia" : "dias"}
-            </button>
-          ))}
-          <span className="text-xs text-slate-400">de trabalho</span>
-        </div>
-      )}
-    </div>
-  );
 }
 
 function Section({

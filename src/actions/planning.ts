@@ -5,7 +5,7 @@ import { companyAction, rateLimit } from "@/server/auth";
 import { run, type ActionResult } from "@/server/action";
 import { ActionError } from "@/server/auth";
 import { distanceKm } from "@/server/geo";
-import { checkPeriod } from "@/server/agenda";
+import { agendaCapacity, checkPeriod, loadAgenda } from "@/server/agenda";
 
 const addr = z.object({
   zip: z.string().max(12).optional(),
@@ -34,4 +34,28 @@ export async function checkPeriodAction(payload: unknown) {
     .safeParse(payload);
   if (!input.success) return null;
   return checkPeriod(ctx, input.data);
+}
+
+/** Calendário flutuante do editor: obras e propostas de cada dia do mês (nomes só para quem pode ver a agenda). */
+export async function monthAgendaAction(payload: unknown) {
+  const ctx = await companyAction();
+  const input = z.object({ month: z.string().regex(/^\d{4}-\d{2}$/), budgetId: z.string().uuid().optional() }).safeParse(payload);
+  if (!input.success) return null;
+  const [y, m] = input.data.month.split("-").map(Number);
+  const from = `${input.data.month}-01`;
+  const to = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+  const [cap, { byDay }] = await Promise.all([
+    agendaCapacity(ctx.companyId),
+    loadAgenda(ctx.companyId, from, to, { excludeBudgetId: input.data.budgetId, includeProposals: true }),
+  ]);
+  const names = ctx.role !== "COLLABORATOR";
+  const days: Record<string, { obras: string[]; propostas: string[] }> = {};
+  for (const [d, list] of byDay) {
+    const obras = list.filter((i) => i.kind === "obra" && i.status !== "PAUSED");
+    const props = list.filter((i) => i.kind === "proposta");
+    if (!obras.length && !props.length) continue;
+    const label = (i: (typeof list)[number]) => (names ? `${i.clientName || i.name}${i.city ? ` · ${i.city}` : ""}` : "Obra");
+    days[d] = { obras: obras.map(label), propostas: props.map((i) => (names ? i.clientName || i.name : "Proposta")) };
+  }
+  return { capacity: cap, days };
 }

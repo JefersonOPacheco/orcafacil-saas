@@ -85,11 +85,11 @@ export const HELP: HelpArticle[] = [
     steps: [
       { t: "Abra um orçamento novo", d: "Orçamentos › + Novo orçamento (no celular, o botão “+” do rodapé)." },
       { t: "Escolha o cliente", d: "Busque um cliente já cadastrado ou toque em “Novo cliente” e preencha nome e WhatsApp. O resto pode ficar para depois." },
-      { t: "Endereço da obra", d: "Digite o CEP e toque em Buscar para preencher a rua sozinho. Depois só complete o número." },
+      { t: "Endereço da obra", d: "Cliente já cadastrado: o endereço vem do cadastro (toque em “Alterar” se a obra for em outro lugar). Cliente novo: digite o CEP e toque em Buscar para preencher a rua sozinho." },
       { t: "Serviço e quantidade", d: "Escolha o serviço (ex.: Parede de drywall) e digite a metragem. Não sabe a área? Use “📐 Calcular pelas medidas”." },
       { t: "Materiais", d: "O kit padrão do serviço entra sozinho e acompanha a metragem. Toque em “Ver e editar” na lista de materiais para conferir, trocar de kit ou acrescentar algo." },
       { t: "Mais de um serviço", d: "Toque em “+ Adicionar outro serviço” (ex.: parede + forro + sanca). Cada um tem o seu kit." },
-      { t: "Prazo", d: "Use os atalhos: “Próxima segunda” e a duração (ex.: 5 dias de trabalho). O sistema já pula o fim de semana e mostra se a agenda está livre." },
+      { t: "Prazo", d: "Escolha o início e o término. Toque em “📅 Ver agenda das obras” para ver, sem sair da tela, os dias que já têm obra e escolher o início com um toque." },
       { t: "Salve", d: "Gestor e administrador: “Salvar e enviar ao cliente” já gera o link e mostra o botão do WhatsApp. Colaborador: salve e mande para o gestor aprovar." },
     ],
     tips: [
@@ -245,7 +245,7 @@ export const HELP: HelpArticle[] = [
     steps: [
       { t: "Abra a Agenda", d: "Menu › Agenda: obras por dia, com responsável e endereço." },
       { t: "Capacidade", d: "Em Configurações da empresa › Obras e agenda, informe quantas obras a equipe faz ao mesmo tempo." },
-      { t: "No orçamento", d: "Ao escolher as datas, o sistema avisa se a agenda já está cheia nesse período." },
+      { t: "No orçamento", d: "Ao escolher as datas, o sistema avisa se a agenda já está cheia. “📅 Ver agenda” abre um calendário ali mesmo, com os dias ocupados." },
     ],
     open: { label: "Abrir a Agenda", href: "/app/agenda" },
   },

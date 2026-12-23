@@ -78,65 +78,32 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
       </div>
 
       <div className="px-5 sm:px-8">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b-2 border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
-              <th className="py-2 pr-2">Descrição</th>
-              <th className="py-2 pr-2 text-right">Qtd</th>
-              <th className="hidden py-2 pr-2 text-right sm:table-cell">Valor un.</th>
-              <th className="py-2 text-right">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {budget.services.map((l, idx) => (
-              <tr key={idx} className="border-b border-slate-100 bg-brand/5">
-                <td className="py-3 pr-2">
-                  <div className="font-semibold text-slate-900">{l.name || "Serviço"}</div>
-                  <div className="text-xs text-slate-500">Mão de obra / execução do serviço</div>
-                </td>
-                <td className="whitespace-nowrap py-3 pr-2 text-right tabular-nums">
-                  {formatNumber(l.quantity)} {unitShort(l.unit)}
-                </td>
-                <td className="hidden py-3 pr-2 text-right tabular-nums sm:table-cell">{formatMoney(l.unitPriceCents)}</td>
-                <td className="py-3 text-right font-medium tabular-nums">{formatMoney(l.totalCents)}</td>
-              </tr>
-            ))}
-            {tableItems.length > 0 && (
-              <tr>
-                <td colSpan={4} className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                  Materiais
-                </td>
-              </tr>
-            )}
-            {tableItems.map((i) => (
-              <tr key={i.id} className="border-b border-slate-100">
-                <td className="py-2 pr-2">
-                  {i.name}
-                  <span className="text-xs text-slate-400"> · {i.unitLabel}</span>
-                </td>
-                <td className="py-2 pr-2 text-right tabular-nums">{formatNumber(i.quantity)}</td>
-                <td className="hidden py-2 pr-2 text-right tabular-nums sm:table-cell">{formatMoney(i.unitPriceCents)}</td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(i.totalCents)}</td>
-              </tr>
-            ))}
-            {budget.freightCents > 0 && (
-              <tr className="border-b border-slate-100">
-                <td className="py-2 pr-2" colSpan={3}>
-                  Frete dos materiais
-                </td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(budget.freightCents)}</td>
-              </tr>
-            )}
-            {budget.extraCents > 0 && (
-              <tr className="border-b border-slate-100">
-                <td className="py-2 pr-2" colSpan={3}>
-                  {budget.extraLabel}
-                </td>
-                <td className="py-2 text-right tabular-nums">{formatMoney(budget.extraCents)}</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+        {/* Lista de itens: no celular cada item ocupa a largura toda (nome em cima, quantidade × preço e total embaixo). */}
+        <div className="text-sm">
+          <div className="hidden grid-cols-[1fr_7rem_7rem_7rem] gap-2 border-b-2 border-slate-200 py-2 text-xs uppercase tracking-wide text-slate-500 sm:grid">
+            <span>Descrição</span>
+            <span className="text-right">Qtd</span>
+            <span className="text-right">Valor un.</span>
+            <span className="text-right">Total</span>
+          </div>
+          {budget.services.map((l, idx) => (
+            <ItemRow
+              key={idx}
+              strong
+              name={l.name || "Serviço"}
+              sub="Mão de obra / execução do serviço"
+              qty={`${formatNumber(l.quantity)} ${unitShort(l.unit)}`}
+              unit={formatMoney(l.unitPriceCents)}
+              total={formatMoney(l.totalCents)}
+            />
+          ))}
+          {tableItems.length > 0 && <div className="pb-1 pt-4 text-xs font-semibold uppercase tracking-wide text-slate-400">Materiais</div>}
+          {tableItems.map((i) => (
+            <ItemRow key={i.id} name={i.name} sub={i.unitLabel} qty={formatNumber(i.quantity)} unit={formatMoney(i.unitPriceCents)} total={formatMoney(i.totalCents)} />
+          ))}
+          {budget.freightCents > 0 && <ItemRow name="Frete dos materiais" total={formatMoney(budget.freightCents)} />}
+          {budget.extraCents > 0 && <ItemRow name={budget.extraLabel || "Valor adicional"} total={formatMoney(budget.extraCents)} />}
+        </div>
 
         <div className="ml-auto mt-4 max-w-xs space-y-1 text-sm">
           <div className="flex justify-between">
@@ -289,5 +256,28 @@ export function ProposalView({ budget, settings, companyName }: { budget: Budget
         <div className="border-t border-slate-100 px-8 py-3 font-mono text-[10px] text-slate-400">Código de verificação do documento: {budget.contentHash.slice(0, 32)}</div>
       )}
     </article>
+  );
+}
+
+function ItemRow({ name, sub, qty, unit, total, strong }: { name: string; sub?: string | null; qty?: string; unit?: string; total: string; strong?: boolean }) {
+  return (
+    <div className={`border-b border-slate-100 py-2.5 sm:grid sm:grid-cols-[1fr_7rem_7rem_7rem] sm:items-center sm:gap-2 ${strong ? "-mx-2 rounded-lg bg-brand/5 px-2 py-3" : ""}`}>
+      <div className="min-w-0">
+        <div className={strong ? "font-semibold text-slate-900" : "text-slate-800"}>{name}</div>
+        {sub && <div className="text-xs text-slate-500">{sub}</div>}
+      </div>
+      <div className="mt-1 flex items-baseline justify-between gap-3 sm:contents">
+        <span className="text-xs tabular-nums text-slate-500 sm:text-right sm:text-sm sm:text-slate-700">
+          {qty && (
+            <>
+              {qty}
+              {unit && <span className="sm:hidden"> × {unit}</span>}
+            </>
+          )}
+        </span>
+        <span className="hidden text-right tabular-nums text-slate-700 sm:block">{unit}</span>
+        <span className={`whitespace-nowrap text-right tabular-nums ${strong ? "font-semibold text-slate-900" : "text-slate-900"}`}>{total}</span>
+      </div>
+    </div>
   );
 }
